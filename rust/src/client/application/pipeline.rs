@@ -29,6 +29,8 @@ use std::thread;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+pub mod dual_mqtt_pipeline;
+
 /// Struct holding the result of the output exchanges filter thread initialization
 ///
 /// Holding:
