@@ -19,7 +19,7 @@ use crate::transport::mqtt::mqtt_router::BoxedReception;
 use crate::transport::mqtt::topic::Topic;
 use crate::transport::packet::{Packet, ReceptionTime};
 use crate::transport::payload::Payload;
-use crossbeam_channel::{Receiver, unbounded};
+use crossbeam_channel::{Receiver, Sender, unbounded};
 use log::{debug, error, info, trace, warn};
 use rumqttc::{Event, EventLoop};
 use serde::Deserialize;
@@ -28,6 +28,14 @@ use std::sync::{Arc, RwLock};
 use std::thread;
 use std::thread::JoinHandle;
 use std::time::Duration;
+use threadpool::ThreadPool;
+
+/// This mod provides a specific `run` function that works with two MQTT brokers, one for
+/// subscription and the other for publishing
+///
+/// See:
+/// * [MqttConfiguration](crate::client::configuration::mqtt_configuration::MqttConfiguration)
+pub mod dual_mqtt_pipeline;
 
 /// Struct holding the result of the output exchanges filter thread initialization
 ///
@@ -80,37 +88,15 @@ pub async fn run<A, C, InTopic, OutTopic, In, Out>(
         let analysis_pool = threadpool::ThreadPool::with_name("Analysis".to_string(), thread_count);
 
         let (analyser_sender, analyser_receiver) = unbounded();
-        for _ in 0..thread_count {
-            let rx = item_receiver.clone();
-            let tx = analyser_sender.clone();
-            let configuration_clone = configuration.clone();
-            let context_clone = context.clone();
-            let seq_num_clone = sequence_number.clone();
-            analysis_pool.execute(move || {
-                info!("Starting analyser generation...");
-                trace!("Analyser generation closure entering...");
-                let mut analyser = A::new(configuration_clone, context_clone, seq_num_clone);
-                loop {
-                    match rx.recv() {
-                        Ok(item) => {
-                            for publish_item in analyser.analyze(item.clone()) {
-                                if let Err(error) = tx.send(publish_item) {
-                                    error!("Stopped to send analyser: {error}");
-                                    // break is not enough here as it only exits the for when we
-                                    // need to exit the loop it is in, so use return instead
-                                    return;
-                                }
-                            }
-                            trace!("Analyser generation closure finished");
-                        }
-                        Err(recv_error) => {
-                            info!("Exiting analysis thread: {recv_error}");
-                            break;
-                        }
-                    }
-                }
-            });
-        }
+        run_analyzers::<A, C, InTopic, OutTopic, In, Out>(
+            &analysis_pool,
+            thread_count,
+            &item_receiver,
+            &analyser_sender,
+            &configuration,
+            &context,
+            &sequence_number,
+        );
         // Drop the original sender as only clones in threads remains
         drop(analyser_sender);
 
@@ -130,6 +116,55 @@ pub async fn run<A, C, InTopic, OutTopic, In, Out>(
 
         warn!("Loop done");
         tokio::time::sleep(Duration::from_secs(5)).await;
+    }
+}
+
+fn run_analyzers<A, C, InTopic, OutTopic, In, Out>(
+    thread_pool: &ThreadPool,
+    thread_count: usize,
+    item_receiver: &Receiver<Packet<InTopic, In>>,
+    analyzer_sender: &Sender<Packet<OutTopic, Out>>,
+    configuration: &Arc<Configuration>,
+    context: &Arc<RwLock<C>>,
+    sequence_number: &Arc<RwLock<SequenceNumber>>,
+) where
+    A: Analyzer<InTopic, OutTopic, In, Out, C>,
+    InTopic: Topic + 'static,
+    OutTopic: Topic + 'static,
+    In: Payload + for<'i> Deserialize<'i> + Send + 'static,
+    Out: Payload + Send + 'static,
+    C: Send + Sync + 'static,
+{
+    for _ in 0..thread_count {
+        let rx = item_receiver.clone();
+        let tx = analyzer_sender.clone();
+        let configuration_clone = configuration.clone();
+        let context_clone = context.clone();
+        let seq_num_clone = sequence_number.clone();
+        thread_pool.execute(move || {
+            info!("Starting analyser generation...");
+            trace!("Analyser generation closure entering...");
+            let mut analyser = A::new(configuration_clone, context_clone, seq_num_clone);
+            loop {
+                match rx.recv() {
+                    Ok(item) => {
+                        for publish_item in analyser.analyze(item.clone()) {
+                            if let Err(error) = tx.send(publish_item) {
+                                error!("Stopped to send analyser: {error}");
+                                // break is not enough here as it only exits the for when we
+                                // need to exit the loop it is in, so use return instead
+                                return;
+                            }
+                        }
+                        trace!("Analyser generation closure finished");
+                    }
+                    Err(recv_error) => {
+                        info!("Exiting analysis thread: {recv_error}");
+                        break;
+                    }
+                }
+            }
+        });
     }
 }
 
