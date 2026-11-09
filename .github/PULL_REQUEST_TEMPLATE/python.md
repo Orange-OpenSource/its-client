@@ -45,7 +45,7 @@ _**Note:** in the following, lines starting with `$` are to be executed on your 
         ```sh
         $ TMPDIR=/tmp gpsfake -q -P 2948 -u -n -c 0.1 tests/data/NMEA.log
         ```
-    5. in another terminal, build and start a container with Python 3.11 and the necessary packages:
+    5. in another terminal, build and start a container with Python 3.14 and the necessary packages:
         ```sh
         $ docker build \
             --file python/Dockerfile.dev \
@@ -79,7 +79,7 @@ _**Note:** in the following, lines starting with `$` are to be executed on your 
    _**Notes:**_
     * a test that fails will report a traceback; if there was no traceback, the test succeeded;
     * if `test.mosquitto.org` is unreachable, skip the test `./python/iot3/tests/test-iot3-core-mqtt`.
-5. ...
+3. ...
 
 Expected results
 -------
