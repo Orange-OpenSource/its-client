@@ -18,7 +18,7 @@ classifiers = [
 ]
 license = "MIT"
 dependencies = [
-    "iot3 @ git+https://github.com/Orange-OpenSource/its-client@71671c4bce718f51288628d944929f09a09a9106#subdirectory=python/iot3",
+    "iot3 @ git+https://github.com/Orange-OpenSource/its-client@14f1cc9ed09bd07336f79f58d856552f9c713cae#subdirectory=python/iot3",
     "paho-mqtt>=2.1.0",
     "requests==2.33.0",
 ]

@@ -18,7 +18,7 @@ classifiers = [
 ]
 license = "MIT"
 dependencies = [
-    "iot3 @ git+https://github.com/Orange-OpenSource/its-client@71671c4bce718f51288628d944929f09a09a9106#subdirectory=python/iot3",
+    "iot3 @ git+https://github.com/Orange-OpenSource/its-client@14f1cc9ed09bd07336f79f58d856552f9c713cae#subdirectory=python/iot3",
     "its-quadkeys @ git+https://github.com/Orange-OpenSource/its-client@28a6b292c88e680387f1a481929fe1dea8656d08#subdirectory=python/its-quadkeys",
     "linuxfd==1.5",
 ]
