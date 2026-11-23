@@ -328,15 +328,9 @@ impl TryFrom<toml::Table> for Configuration {
 
         #[allow(unused_mut)]
         let mut configuration = Configuration {
-            mqtt: MqttConfiguration::try_from(&pick_mandatory_section(
-                MQTT_SECTION,
-                &mut table,
-            )?)?,
+            mqtt: MqttConfiguration::try_from(&pick_mandatory_section(MQTT_SECTION, &mut table)?)?,
             #[cfg(feature = "geo_routing")]
-            geo: GeoConfiguration::try_from(&pick_mandatory_section(
-                GEO_SECTION,
-                &mut table,
-            )?)?,
+            geo: GeoConfiguration::try_from(&pick_mandatory_section(GEO_SECTION, &mut table)?)?,
             #[cfg(feature = "telemetry")]
             telemetry: TelemetryConfiguration::try_from(&pick_mandatory_section(
                 TELEMETRY_SECTION,
