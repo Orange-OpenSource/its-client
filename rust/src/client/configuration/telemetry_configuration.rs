@@ -10,11 +10,13 @@
  */
 
 use base64::Engine;
-use ini::Properties;
 use std::string::ToString;
 
 use crate::client::configuration::configuration_error::ConfigurationError;
-use crate::client::configuration::{get_mandatory_from_properties, get_optional_from_properties};
+use crate::client::configuration::{
+    get_mandatory_boolean, get_mandatory_integer, get_mandatory_string, get_optional_integer,
+    get_optional_string,
+};
 
 pub(crate) const TELEMETRY_SECTION: &str = "telemetry";
 
@@ -60,31 +62,30 @@ impl TelemetryConfiguration {
     }
 }
 
-impl TryFrom<&Properties> for TelemetryConfiguration {
+impl TryFrom<&toml::Table> for TelemetryConfiguration {
     type Error = ConfigurationError;
 
     /// Every field that is present must be parseable: a malformed value is an
     /// error, never a silent fallback to the default. Only an absent optional
     /// field falls back to its documented default.
-    fn try_from(properties: &Properties) -> Result<Self, Self::Error> {
-        let path = get_optional_from_properties::<String>("path", properties)?
-            .unwrap_or_else(|| DEFAULT_PATH.to_string());
-        let batch_size = get_optional_from_properties::<usize>("batch_size", properties)?
+    fn try_from(properties: &toml::Table) -> Result<Self, Self::Error> {
+        let path =
+            get_optional_string(None, "path", properties)?.unwrap_or(DEFAULT_PATH.to_string());
+        let batch_size = get_optional_integer::<usize>(None, "batch_size", properties)?
             .unwrap_or(DEFAULT_BATCH_SIZE);
 
-        let (username, password) =
-            match get_optional_from_properties::<String>("username", properties)? {
-                Some(username) => {
-                    let password = get_optional_from_properties::<String>("password", properties)?;
-                    (Some(username), password)
-                }
-                None => (None, None),
-            };
+        let (username, password) = match get_optional_string(None, "username", properties)? {
+            Some(username) => {
+                let password = get_optional_string(None, "password", properties)?;
+                (Some(username), password)
+            }
+            None => (None, None),
+        };
 
         let s = TelemetryConfiguration {
-            host: get_mandatory_from_properties::<String>("host", properties)?,
-            port: get_mandatory_from_properties::<u16>("port", properties)?,
-            use_tls: get_mandatory_from_properties::<bool>("use_tls", properties)?,
+            host: get_mandatory_string(None, "host", properties)?,
+            port: get_mandatory_integer::<u16>(None, "port", properties)?,
+            use_tls: get_mandatory_boolean(None, "use_tls", properties)?,
             path,
             batch_size,
             username,
@@ -97,21 +98,19 @@ impl TryFrom<&Properties> for TelemetryConfiguration {
 #[cfg(test)]
 mod test {
     use crate::client::configuration::telemetry_configuration::TelemetryConfiguration;
-    use ini::Ini;
+    use std::str::FromStr;
 
     const EXHAUSTIVE_TELEMETRY_CONF: &str = r#"
-[telemetry]
 host="tel.emetry.com"
 port=1234
 use_tls=false
 path="unusual/v1/traces"
 batch_size=4096
-username=username
-password=password
+username="username"
+password="password"
 "#;
 
     const MINIMAL_TELEMETRY_CONF: &str = r#"
-[telemetry]
 host="tele.metry.com"
 port=443
 use_tls=true
@@ -119,14 +118,12 @@ use_tls=true
 
     #[test]
     fn values_are_read_from_conf() {
-        let ini =
-            Ini::load_from_str(EXHAUSTIVE_TELEMETRY_CONF).expect("Failed to load string as Ini");
-
-        let telemetry_conf =
-            TelemetryConfiguration::try_from(ini.section(Some("telemetry")).unwrap());
+        let toml = toml::Table::from_str(EXHAUSTIVE_TELEMETRY_CONF).expect("Failed to parse toml");
+        let telemetry_conf = TelemetryConfiguration::try_from(&toml);
 
         let telemetry_conf =
             telemetry_conf.expect("Failed to create TelemetryConfiguration from config");
+
         assert_eq!("tel.emetry.com", telemetry_conf.host);
         assert_eq!(1234, telemetry_conf.port);
         assert!(!telemetry_conf.use_tls);
@@ -138,13 +135,12 @@ use_tls=true
 
     #[test]
     fn default_values() {
-        let ini = Ini::load_from_str(MINIMAL_TELEMETRY_CONF).expect("Failed to load string as Ini");
-
-        let telemetry_conf =
-            TelemetryConfiguration::try_from(ini.section(Some("telemetry")).unwrap());
+        let toml = toml::Table::from_str(MINIMAL_TELEMETRY_CONF).expect("Failed to parse toml");
+        let telemetry_conf = TelemetryConfiguration::try_from(&toml);
 
         let telemetry_conf =
             telemetry_conf.expect("Failed to create TelemetryConfiguration from config");
+
         assert_eq!("tele.metry.com", telemetry_conf.host);
         assert_eq!(443, telemetry_conf.port);
         assert!(telemetry_conf.use_tls);
@@ -162,21 +158,20 @@ use_tls=true
             ("batch_size", "many"),
             ("batch_size", "-1"),
             ("use_tls", "yes"),
-            ("username", 42.to_string().as_str()),
+            ("username", "42"),
         ] {
             let conf = format!(
                 r#"
-[telemetry]
-host="tele.metry.com"
-port=443
-{key}={value}
-"#
+                host="tele.metry.com"
+                port=443
+                {key}="{value}"
+                "#
             );
-            let ini = Ini::load_from_str(&conf).expect("Failed to load string as Ini");
-            assert!(
-                TelemetryConfiguration::try_from(ini.section(Some("telemetry")).unwrap()).is_err(),
-                "malformed {key} = {value} accepted"
-            );
+            let toml = toml::Table::from_str(&conf).expect("Failed to load TOML configuration");
+
+            let result = TelemetryConfiguration::try_from(&toml);
+
+            assert!(result.is_err(), "malformed {key} = {value} accepted");
         }
     }
 }
