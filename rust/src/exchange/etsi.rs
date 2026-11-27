@@ -11,29 +11,29 @@
 
 use crate::now;
 
-mod acceleration;
-pub(crate) mod angle;
+pub mod acceleration;
+pub mod angle;
 mod cause_code;
 pub mod collective_perception_message;
 pub mod cooperative_awareness_message;
 pub mod cooperative_awareness_message_113;
 pub mod coordinate;
-mod curvature;
+pub mod curvature;
 pub mod decentralized_environmental_notification_message;
-pub(crate) mod heading;
-mod longitudinal_lane_position;
+pub mod heading;
+pub mod longitudinal_lane_position;
 pub mod map_extended_message;
-mod object_dimension;
+pub mod object_dimension;
 pub mod perceived_object;
 pub mod reference_position;
 pub mod reference_position113;
 mod shape;
 pub mod signal_phase_and_timing_extended_message;
-pub(crate) mod speed;
-mod steering_wheel_angle;
-mod vehicle_length;
-pub(crate) mod velocity;
-mod yaw_rate;
+pub mod speed;
+pub mod steering_wheel_angle;
+pub mod vehicle_length;
+pub mod velocity;
+pub mod yaw_rate;
 
 const ETSI_TIMESTAMP_OFFSET: u64 = 1072915200000;
 
