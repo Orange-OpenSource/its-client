@@ -41,7 +41,10 @@ class Filter:
 
             if self._patterns is not None:
                 raise ValueError(f"Filter {name} defines multiple patterns")
-            patterns = list(filter(None, patterns.split("\n")))
+            patterns = [
+                re.sub("/+", "/", pattern)
+                for pattern in filter(None, patterns.split("\n"))
+            ]
             for ph in placeholders:
                 patterns = list(
                     map(
