@@ -106,7 +106,7 @@ class Filter:
         for pattern in self._patterns:
             if self._kind == "prefix" and topic.startswith(pattern):
                 break
-            if self._kind == "regex" and pattern.match(topic):
+            elif self._kind == "regex" and pattern.match(topic):
                 break
         else:
             logging.debug(f"{self.name}[{self._type}]: no match for {topic}")
