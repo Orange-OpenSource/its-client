@@ -192,6 +192,15 @@ pub fn timestamp_to_etsi(unix_timestamp: u64) -> u64 {
     leap_seconds().etsi_from_unix(unix_timestamp)
 }
 
+/// Maximum representable `TimestampIts` value (2^42 - 1)
+pub const MAX_ETSI_TIMESTAMP: u64 = 4_398_046_511_103;
+
+/// Whether Unix (UTC) milliseconds lie within the `TimestampIts` range
+pub fn is_etsi_representable(unix_timestamp: u64) -> bool {
+    unix_timestamp >= timestamp_from_etsi(0)
+        && timestamp_to_etsi(unix_timestamp) <= MAX_ETSI_TIMESTAMP
+}
+
 /// Current ETSI `TimestampIts` from the OS clock
 pub fn etsi_now() -> u64 {
     timestamp_to_etsi(now())
@@ -205,9 +214,10 @@ pub(crate) fn timestamp_to_generation_delta_time(unix_timestamp: u64) -> u16 {
 #[cfg(test)]
 mod tests {
     use crate::exchange::etsi::{
-        ETSI_EPOCH_UNIX_MS, LEAP_SECONDS_LIST_PATH, LeapSeconds, acceleration_from_etsi,
-        acceleration_to_etsi, etsi_now, heading_from_etsi, heading_to_etsi, speed_from_etsi,
-        speed_to_etsi, timestamp_from_etsi, timestamp_to_etsi, timestamp_to_generation_delta_time,
+        ETSI_EPOCH_UNIX_MS, LEAP_SECONDS_LIST_PATH, LeapSeconds, MAX_ETSI_TIMESTAMP,
+        acceleration_from_etsi, acceleration_to_etsi, etsi_now, heading_from_etsi, heading_to_etsi,
+        is_etsi_representable, speed_from_etsi, speed_to_etsi, timestamp_from_etsi,
+        timestamp_to_etsi, timestamp_to_generation_delta_time,
     };
     use crate::now;
     use std::f64::consts::PI;
@@ -415,6 +425,16 @@ mod tests {
 
         assert!(etsi_now >= before);
         assert!(timestamp_from_etsi(etsi_now) <= now());
+    }
+
+    #[test]
+    fn only_timestamps_within_the_timestamp_its_range_are_representable() {
+        assert!(is_etsi_representable(ETSI_EPOCH_UNIX_MS));
+        assert!(is_etsi_representable(NOV_2026_MS));
+        assert!(!is_etsi_representable(0));
+        assert!(!is_etsi_representable(
+            ETSI_EPOCH_UNIX_MS + MAX_ETSI_TIMESTAMP
+        ));
     }
 
     #[test]
