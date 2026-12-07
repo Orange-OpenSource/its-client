@@ -435,6 +435,12 @@ class CollectivePerceptionMessage(etsi.Message):
     def reset_perceived_objects(self):
         self._message["message"]["perceived_object_container"] = list()
 
+    object_id_rotation_count = property(
+        fset=lambda self, count: self._message.update(
+            {"object_id_rotation_count": count % 256},
+        )
+    )
+
     @property
     def perceived_objects(self):
         for po in self._message["message"]["perceived_object_container"]:

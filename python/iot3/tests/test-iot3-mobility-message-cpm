@@ -114,6 +114,18 @@ assert po.object_class_confidence == 50
 assert po.bounding_box.width == 2.5
 assert po.bounding_box.heading == 57.1
 
+print("CPM object_id_rotation_count")
+try:
+    assert msg["object_id_rotation_count"] == 1
+except KeyError:
+    pass
+else:
+    raise RuntimeError("CPM object_id_rotation_count already present")
+msg.object_id_rotation_count = 1
+assert msg["object_id_rotation_count"] == 1
+msg.object_id_rotation_count = 256
+assert msg["object_id_rotation_count"] == 0
+
 print("CPM serialisation...")
 json_msg = msg.to_json()
 
