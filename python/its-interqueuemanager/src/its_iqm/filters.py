@@ -8,6 +8,8 @@ import json
 import logging
 import re
 
+from paho.mqtt.client import topic_matches_sub
+
 
 class Filter:
     def __init__(
@@ -32,7 +34,7 @@ class Filter:
         self._patterns = None
         for filter_type, filter_kind in itertools.product(
             ["in", "out"],
-            ["prefix", "regex"],
+            ["prefix", "sub", "regex"],
         ):
             try:
                 patterns = filter_cfg[filter_type + "_" + filter_kind]
@@ -41,7 +43,10 @@ class Filter:
 
             if self._patterns is not None:
                 raise ValueError(f"Filter {name} defines multiple patterns")
-            patterns = list(filter(None, patterns.split("\n")))
+            patterns = [
+                re.sub("/+", "/", pattern)
+                for pattern in filter(None, patterns.split("\n"))
+            ]
             for ph in placeholders:
                 patterns = list(
                     map(
@@ -103,7 +108,9 @@ class Filter:
         for pattern in self._patterns:
             if self._kind == "prefix" and topic.startswith(pattern):
                 break
-            if self._kind == "regex" and pattern.match(topic):
+            elif self._kind == "sub" and topic_matches_sub(pattern, topic):
+                break
+            elif self._kind == "regex" and pattern.match(topic):
                 break
         else:
             logging.debug(f"{self.name}[{self._type}]: no match for {topic}")
