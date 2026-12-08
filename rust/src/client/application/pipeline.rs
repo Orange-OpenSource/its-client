@@ -25,6 +25,7 @@ use std::thread::JoinHandle;
 
 pub mod exchange_pipeline;
 pub mod json_pipeline;
+pub mod payload_pipeline;
 
 pub(crate) fn mqtt_client_listen_thread(
     event_loop: EventLoop,

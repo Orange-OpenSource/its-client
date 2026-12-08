@@ -19,8 +19,8 @@ use std::sync::{Arc, RwLock};
 
 use clap::{Arg, Command};
 use ini::Ini;
-use libits::client::application::json_analyzer::JsonAnalyzer;
-use libits::client::application::pipeline::json_pipeline;
+use libits::client::application::analyzer::Analyzer;
+use libits::client::application::pipeline::payload_pipeline;
 use libits::client::configuration::Configuration;
 use libits::client::logger::create_stdout_logger;
 use libits::exchange::sequence_number::SequenceNumber;
@@ -34,6 +34,7 @@ use serde_json::Value;
 use std::str::FromStr;
 use std::thread;
 use std::time::Duration;
+use libits::transport::payload;
 
 #[derive(Default)]
 struct Counter {
@@ -63,7 +64,7 @@ impl Display for JsonExampleTopic {
     }
 }
 
-impl JsonAnalyzer<JsonExampleTopic, JsonExampleTopic, Counter> for JsonAnalyzerExample {
+impl Analyzer<JsonExampleTopic, JsonExampleTopic, Value, Value, Counter> for JsonAnalyzerExample {
     fn new(
         _configuration: Arc<Configuration>,
         context: Arc<RwLock<Counter>>,
@@ -158,7 +159,7 @@ async fn main() {
         }
     });
 
-    json_pipeline::run::<JsonAnalyzerExample, Counter, JsonExampleTopic, JsonExampleTopic>(
+    payload_pipeline::run::<JsonAnalyzerExample, Counter, JsonExampleTopic, JsonExampleTopic, Value, Value>(
         Arc::new(configuration),
         Arc::new(RwLock::new(Counter::default())),
         Arc::new(RwLock::new(SequenceNumber::new(u16::MAX.into()))),

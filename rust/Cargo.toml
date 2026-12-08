@@ -42,6 +42,10 @@ name = "json_pipeline_counter"
 required-features = ["mobility"]
 
 [[example]]
+name = "exchange_pipeline"
+required-features = ["geo_routing"]
+
+[[example]]
 name = "telemetry"
 required-features = ["telemetry"]
 
