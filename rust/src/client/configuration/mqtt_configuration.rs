@@ -20,9 +20,52 @@ use rumqttc::MqttOptions;
 use std::ops::Deref;
 
 /// Represents the MQTT configuration.
+///
+/// This struct hold the configuration information for either:
+/// - a single broker to both subscribe and publish
+/// - two brokers, one to subscribe to, one to publish to
+///
+/// _Note that despite being called `subscribe`, if set alone, this subsection configuration will
+/// also be used for publishing if no `publish` subsection is set_
+///
+/// **Examples**
+///
+/// 1. Single broker
+///    You can either use the pain old `mqtt` section or the `subscribe` subsection
+///
+///    ```toml
+///    [mqtt]
+///    client_id = "my_client_id"
+///    host = "domain.ext"
+///    port = 1883
+///    ```
+///
+///    is equivalent to
+///
+///    ```toml
+///    [mqtt.subscribe]
+///    client_id = "my_client_id"
+///    host = "domain.ext"
+///    port = 1883
+///    ```
+///
+/// 2. Dual broker configuration
+///
+///    ```toml
+///    [mqtt.subscribe]
+///    client_id = "my_client_id"
+///    host = "domain.ext"
+///    port = 1883
+///
+///    [mqtt.publish]
+///    client_id = "my_client_id"
+///    host = "anotherdomain.ext"
+///    port = 1884
+///    ```
 #[derive(Clone, Debug)]
 pub struct MqttConfiguration {
     pub mqtt_options: MqttOptions,
+    pub publish_options: Option<MqttOptions>,
 }
 
 impl MqttConfiguration {
@@ -36,6 +79,7 @@ impl Default for MqttConfiguration {
     fn default() -> Self {
         Self {
             mqtt_options: MqttOptions::new("default_client", ("localhost", 1883)),
+            publish_options: None,
         }
     }
 }
@@ -53,49 +97,32 @@ impl TryFrom<&toml::Table> for MqttConfiguration {
     ///
     /// A result containing the `MqttConfiguration` or an error.
     fn try_from(properties: &toml::Table) -> Result<Self, Self::Error> {
-        let host = get_mandatory_string(None, "host", properties)?;
-        let port = get_mandatory_integer::<u16>(None, "port", properties)?;
-        let mut mqtt_options = MqttOptions::new(
-            get_mandatory_string(None, "client_id", properties)?,
-            (host, port),
-        );
-        let max_packet_size =
-            get_optional_integer::<u32>(None, "max_packet_size", properties)?.unwrap_or(10_000);
-        mqtt_options.set_max_packet_size(Some(max_packet_size));
+        let (mqtt_options, publish_options) = match properties.get("subscribe") {
+            Some(toml::Value::Table(table)) => {
+                let subscribe_options = mqtt_options_try_from_toml(table)?;
+                let publish_options = match properties.get("publish") {
+                    Some(toml::Value::Table(table)) => Some(mqtt_options_try_from_toml(table)?),
+                    Some(_) => {
+                        return Err(ConfigurationError::TypeError("mqtt.publish", "toml::Table"));
+                    }
+                    None => None,
+                };
 
-        if let Ok(Some(username)) = get_optional_string(None, "username", properties) {
-            if let Ok(Some(password)) = get_optional_string(None, "password", properties) {
-                mqtt_options.set_credentials(username, password);
-            } else {
-                return Err(NoPassword);
+                (subscribe_options, publish_options)
             }
-        }
-        if let Ok(Some(connection_timeout)) =
-            get_optional_integer::<u64>(None, "connection_timeout", properties)
-        {
-            mqtt_options.set_connect_timeout(std::time::Duration::from_secs(connection_timeout));
-        }
+            Some(_) => {
+                return Err(ConfigurationError::TypeError(
+                    "mqtt.subscribe",
+                    "toml::Table",
+                ));
+            }
+            None => (mqtt_options_try_from_toml(properties)?, None),
+        };
 
-        let use_tls = get_optional_boolean(None, "use_tls", properties)
-            .unwrap_or_default()
-            .unwrap_or_default();
-        let use_websocket = get_optional_boolean(None, "use_websocket", properties)
-            .unwrap_or_default()
-            .unwrap_or_default();
-
-        let ca_file = get_optional_string(None, "ca_file", properties).unwrap_or_default();
-        let cert_file = get_optional_string(None, "cert_file", properties).unwrap_or_default();
-        let key_file = get_optional_string(None, "key_file", properties).unwrap_or_default();
-
-        configure_transport(
-            use_tls,
-            use_websocket,
-            &mut mqtt_options,
-            ca_file,
-            cert_file,
-            key_file,
-        );
-        Ok(Self { mqtt_options })
+        Ok(Self {
+            mqtt_options,
+            publish_options,
+        })
     }
 }
 
@@ -112,6 +139,53 @@ impl Deref for MqttConfiguration {
     }
 }
 
+fn mqtt_options_try_from_toml(properties: &toml::Table) -> Result<MqttOptions, ConfigurationError> {
+    let host = get_mandatory_string(None, "host", properties)?;
+    let port = get_mandatory_integer::<u16>(None, "port", properties)?;
+    let mut mqtt_options = MqttOptions::new(
+        get_mandatory_string(None, "client_id", properties)?,
+        (host, port),
+    );
+    let max_packet_size =
+        get_optional_integer::<u32>(None, "max_packet_size", properties)?.unwrap_or(10_000);
+    mqtt_options.set_max_packet_size(Some(max_packet_size));
+
+    if let Ok(Some(username)) = get_optional_string(None, "username", properties) {
+        if let Ok(Some(password)) = get_optional_string(None, "password", properties) {
+            mqtt_options.set_credentials(username, password);
+        } else {
+            return Err(NoPassword);
+        }
+    }
+    if let Ok(Some(connection_timeout)) =
+        get_optional_integer::<u64>(None, "connection_timeout", properties)
+    {
+        mqtt_options.set_connect_timeout(std::time::Duration::from_secs(connection_timeout));
+    }
+
+    let use_tls = get_optional_boolean(None, "use_tls", properties)
+        .unwrap_or_default()
+        .unwrap_or_default();
+    let use_websocket = get_optional_boolean(None, "use_websocket", properties)
+        .unwrap_or_default()
+        .unwrap_or_default();
+
+    let ca_file = get_optional_string(None, "ca_file", properties).unwrap_or_default();
+    let cert_file = get_optional_string(None, "cert_file", properties).unwrap_or_default();
+    let key_file = get_optional_string(None, "key_file", properties).unwrap_or_default();
+
+    configure_transport(
+        use_tls,
+        use_websocket,
+        &mut mqtt_options,
+        ca_file,
+        cert_file,
+        key_file,
+    );
+
+    Ok(mqtt_options)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,6 +195,89 @@ mod tests {
         ($str_conf: expr) => {
             toml::Table::from_str($str_conf).expect("Failed to load TOML configuration")
         };
+    }
+
+    #[test]
+    fn dual_broker_configuration() {
+        let properties = load_toml_table!(
+            r#"
+            [subscribe]
+    client_id = "subscribe_id"
+    host = "localhost"
+    port = 1883
+
+    [publish]
+    client_id = "publish_id"
+    host = "notlocal.host"
+    port = 1884
+    "#
+        );
+
+        let config = MqttConfiguration::try_from(&properties).unwrap();
+
+        assert_eq!(config.mqtt_options.client_id(), "subscribe_id");
+        assert_eq!(
+            format!(
+                "{}:{}",
+                config.mqtt_options.broker().tcp_address().unwrap().0,
+                config.mqtt_options.broker().tcp_address().unwrap().1
+            ),
+            "localhost:1883"
+        );
+
+        assert!(config.publish_options.is_some());
+        let publish_options = config.publish_options.unwrap();
+        assert_eq!(publish_options.client_id(), "publish_id");
+        assert_eq!(
+            format!(
+                "{}:{}",
+                publish_options.broker().tcp_address().unwrap().0,
+                publish_options.broker().tcp_address().unwrap().1
+            ),
+            "notlocal.host:1884"
+        );
+    }
+
+    #[test]
+    fn only_publish_returns_error() {
+        let properties = load_toml_table!(
+            r#"
+            [publish]
+    client_id = "publish_id"
+    host = "localhost"
+    port = 1883
+    "#
+        );
+
+        let config = MqttConfiguration::try_from(&properties);
+
+        assert!(config.is_err());
+    }
+
+    #[test]
+    fn only_subscribe_gives_publish_none() {
+        let properties = load_toml_table!(
+            r#"
+            [subscribe]
+    client_id = "subscribe_id"
+    host = "localhost"
+    port = 1883
+    "#
+        );
+
+        let config = MqttConfiguration::try_from(&properties).unwrap();
+
+        assert_eq!(config.mqtt_options.client_id(), "subscribe_id");
+        assert_eq!(
+            format!(
+                "{}:{}",
+                config.mqtt_options.broker().tcp_address().unwrap().0,
+                config.mqtt_options.broker().tcp_address().unwrap().1
+            ),
+            "localhost:1883"
+        );
+
+        assert!(config.publish_options.is_none());
     }
 
     #[test]
@@ -150,7 +307,6 @@ mod tests {
     fn mqtt_configuration_missing_mandatory_fields() {
         let properties = load_toml_table!(
             r#"
-            [mqtt]
             host = "localhost"
             port = "1883"
         "#

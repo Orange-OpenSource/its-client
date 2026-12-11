@@ -150,6 +150,7 @@ mod tests {
         let mut configuration = Configuration {
             mqtt: MqttConfiguration {
                 mqtt_options: MqttOptions::new("com_test".to_string(), Broker::from("localhost")),
+                publish_options: None,
             },
             custom_settings: None,
             ..Default::default()
@@ -180,6 +181,7 @@ mod tests {
                 .username("john")
                 .password("d0e!")
                 .build(),
+                publish_options: None,
             },
             custom_settings: None,
             ..Default::default()
@@ -208,6 +210,7 @@ mod tests {
         let mut configuration = Configuration {
             mqtt: MqttConfiguration {
                 mqtt_options: MqttOptions::new("com_test".to_string(), Broker::from("localhost")),
+                publish_options: None,
             },
             mobility: MobilityConfiguration {
                 source_uuid: "0836656565".to_string(),
@@ -237,6 +240,7 @@ mod tests {
         let mut configuration = Configuration {
             mqtt: MqttConfiguration {
                 mqtt_options: MqttOptions::new("com_test".to_string(), Broker::from("localhost")),
+                publish_options: None,
             },
             mobility: MobilityConfiguration {
                 station_id: 8366565,
@@ -263,6 +267,7 @@ mod tests {
         let mut configuration = Configuration {
             mqtt: MqttConfiguration {
                 mqtt_options: MqttOptions::new("com_test".to_string(), Broker::from("localhost")),
+                publish_options: None,
             },
             telemetry: TelemetryConfiguration {
                 username: Some("john".to_string()),
@@ -291,6 +296,7 @@ mod tests {
         let mut configuration = Configuration {
             mqtt: MqttConfiguration {
                 mqtt_options: MqttOptions::new("com_test".to_string(), Broker::from("localhost")),
+                publish_options: None,
             },
             mobility: MobilityConfiguration {
                 station_id: 8366565,
