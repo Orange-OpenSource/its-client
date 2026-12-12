@@ -11,14 +11,12 @@
 
 use base64::Engine;
 use ini::Properties;
-use log::warn;
 use std::string::ToString;
 
 use crate::client::configuration::configuration_error::ConfigurationError;
 use crate::client::configuration::{get_mandatory_from_properties, get_optional_from_properties};
 
 pub(crate) const TELEMETRY_SECTION: &str = "telemetry";
-pub(crate) const DEFAULT_PATH: &str = "v1/traces";
 
 /// OpenTelemetry configuration
 ///
@@ -45,6 +43,11 @@ pub struct TelemetryConfiguration {
     pub(crate) password: Option<String>,
 }
 
+/// OTLP collector path used when the optional `path` field is absent.
+pub(crate) const DEFAULT_PATH: &str = "v1/traces";
+/// Batch size used when the optional `batch_size` field is absent.
+const DEFAULT_BATCH_SIZE: usize = 2048;
+
 impl TelemetryConfiguration {
     pub(crate) fn basic_auth_header(&self) -> Option<String> {
         if let (Some(username), Some(password)) = (&self.username, &self.password) {
@@ -60,27 +63,14 @@ impl TelemetryConfiguration {
 impl TryFrom<&Properties> for TelemetryConfiguration {
     type Error = ConfigurationError;
 
+    /// Every field that is present must be parseable: a malformed value is an
+    /// error, never a silent fallback to the default. Only an absent optional
+    /// field falls back to its documented default.
     fn try_from(properties: &Properties) -> Result<Self, Self::Error> {
-        // optionals
-        let path = match get_optional_from_properties::<String>("path", properties) {
-            Ok(value) => value.unwrap_or(DEFAULT_PATH.to_string()),
-            Err(e) => {
-                warn!(
-                    "Defaulting OLTP collector path to '{DEFAULT_PATH}' as it cannot be read from configuration: {e}"
-                );
-                DEFAULT_PATH.to_string()
-            }
-        };
-
-        let batch_size = match get_optional_from_properties::<usize>("batch_size", properties) {
-            Ok(value) => value.unwrap_or(2048),
-            Err(e) => {
-                if let ConfigurationError::TypeError(_, _) = e {
-                    panic!("{}", e);
-                }
-                2048
-            }
-        };
+        let path = get_optional_from_properties::<String>("path", properties)?
+            .unwrap_or_else(|| DEFAULT_PATH.to_string());
+        let batch_size = get_optional_from_properties::<usize>("batch_size", properties)?
+            .unwrap_or(DEFAULT_BATCH_SIZE);
 
         let (username, password) =
             match get_optional_from_properties::<String>("username", properties)? {
@@ -162,5 +152,31 @@ use_tls=true
         assert_eq!(2048, telemetry_conf.batch_size);
         assert_eq!(None, telemetry_conf.username);
         assert_eq!(None, telemetry_conf.password);
+    }
+
+    /// An optional field that is present must be parseable: a malformed
+    /// value is a configuration error, never a silent fallback or a panic.
+    #[test]
+    fn malformed_optionals_are_configuration_errors() {
+        for (key, value) in [
+            ("batch_size", "many"),
+            ("batch_size", "-1"),
+            ("use_tls", "yes"),
+            ("username", 42.to_string().as_str()),
+        ] {
+            let conf = format!(
+                r#"
+[telemetry]
+host="tele.metry.com"
+port=443
+{key}={value}
+"#
+            );
+            let ini = Ini::load_from_str(&conf).expect("Failed to load string as Ini");
+            assert!(
+                TelemetryConfiguration::try_from(ini.section(Some("telemetry")).unwrap()).is_err(),
+                "malformed {key} = {value} accepted"
+            );
+        }
     }
 }
