@@ -38,7 +38,7 @@ pub struct CopyCat {
 #[derive(Default)]
 struct NoContext {}
 
-impl Analyzer<GeoTopic, NoContext> for CopyCat {
+impl Analyzer<GeoTopic, GeoTopic, Exchange, Exchange, NoContext> for CopyCat {
     fn new(
         configuration: Arc<Configuration>,
         _context: Arc<RwLock<NoContext>>,
@@ -191,7 +191,7 @@ async fn main() {
     #[cfg(feature = "telemetry")]
     init_tracer(&configuration.telemetry, "copycat").expect("Failed to init telemetry");
 
-    pipeline::run::<CopyCat, NoContext, GeoTopic>(
+    pipeline::run::<CopyCat, NoContext, GeoTopic, GeoTopic, Exchange, Exchange>(
         Arc::new(configuration),
         Arc::new(RwLock::new(context)),
         Arc::new(RwLock::new(SequenceNumber::new(u16::MAX.into()))),
