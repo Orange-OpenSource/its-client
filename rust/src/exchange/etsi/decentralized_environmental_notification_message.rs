@@ -14,7 +14,10 @@ use std::hash;
 use crate::exchange::etsi::reference_position::{
     DeltaReferencePosition, PathPoint, ReferencePosition,
 };
-use crate::exchange::etsi::{etsi_now, heading_from_etsi, speed_from_etsi, timestamp_to_etsi};
+use crate::exchange::etsi::{
+    deserialize_denm_validity_duration, deserialize_etsi_timestamp, etsi_now, heading_from_etsi,
+    serialize_denm_validity_duration, serialize_etsi_timestamp, speed_from_etsi, timestamp_to_etsi,
+};
 use crate::exchange::message::content::Content;
 use crate::exchange::message::content_error::ContentError;
 use crate::exchange::mortal::Mortal;
@@ -59,8 +62,16 @@ pub struct ManagementContainer {
     /// Unique identifier for the action
     pub action_id: ActionId,
     /// Time when the event was detected in ETSI timestamp format
+    #[serde(
+        serialize_with = "serialize_etsi_timestamp",
+        deserialize_with = "deserialize_etsi_timestamp"
+    )]
     pub detection_time: u64,
     /// Reference time for the event in ETSI timestamp format
+    #[serde(
+        serialize_with = "serialize_etsi_timestamp",
+        deserialize_with = "deserialize_etsi_timestamp"
+    )]
     pub reference_time: u64,
     /// Position of the event in reference to the station
     pub event_position: ReferencePosition,
@@ -75,6 +86,11 @@ pub struct ManagementContainer {
     /// Direction of traffic for the event
     pub traffic_direction: Option<TrafficDirection>,
     /// Duration of the event validity in seconds
+    #[serde(
+        default,
+        serialize_with = "serialize_denm_validity_duration",
+        deserialize_with = "deserialize_denm_validity_duration"
+    )]
     pub validity_duration: Option<u32>,
     /// Interval for transmission of the event in seconds
     pub transmission_interval: Option<u16>,

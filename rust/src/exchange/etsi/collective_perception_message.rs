@@ -16,7 +16,9 @@ use crate::exchange::etsi::map_extended_message::{Intersection, RoadSegment};
 use crate::exchange::etsi::perceived_object::PerceivedObject;
 use crate::exchange::etsi::reference_position::ReferencePosition;
 use crate::exchange::etsi::shape::Shape;
-use crate::exchange::etsi::timestamp_to_etsi;
+use crate::exchange::etsi::{
+    deserialize_etsi_timestamp, serialize_etsi_timestamp, timestamp_to_etsi,
+};
 use crate::exchange::message::content::Content;
 use crate::exchange::message::content_error::ContentError;
 use crate::exchange::message::content_error::ContentError::{NotAMortal, NotOriginatingVehicle};
@@ -65,6 +67,10 @@ pub struct CollectivePerceptionMessage {
 #[derive(Default, Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ManagementContainer {
     /// Reference time of the station.
+    #[serde(
+        serialize_with = "serialize_etsi_timestamp",
+        deserialize_with = "deserialize_etsi_timestamp"
+    )]
     pub reference_time: u64,
     /// Reference position of the station.
     pub reference_position: ReferencePosition,
