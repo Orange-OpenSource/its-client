@@ -38,7 +38,7 @@ pub struct CopyCat {
 #[derive(Default)]
 struct NoContext {}
 
-impl Analyzer<GeoTopic, NoContext> for CopyCat {
+impl Analyzer<GeoTopic, GeoTopic, Exchange, Exchange, NoContext> for CopyCat {
     fn new(
         configuration: Arc<Configuration>,
         _context: Arc<RwLock<NoContext>>,
@@ -182,16 +182,28 @@ async fn main() {
 
     let context = NoContext::default();
     let topics = vec![
-        GeoTopic::from("default/outQueue/v2x/cam"),
-        GeoTopic::from("default/outQueue/v2x/cpm"),
-        GeoTopic::from("default/outQueue/v2x/denm"),
-        GeoTopic::from("default/outQueue/v2x/info"),
+        GeoTopic::from(format!(
+            "{}/outQueue/{}/cam",
+            configuration.geo.prefix, configuration.geo.suffix
+        )),
+        GeoTopic::from(format!(
+            "{}/outQueue/{}/cpm",
+            configuration.geo.prefix, configuration.geo.suffix
+        )),
+        GeoTopic::from(format!(
+            "{}/outQueue/{}/denm",
+            configuration.geo.prefix, configuration.geo.suffix
+        )),
+        GeoTopic::from(format!(
+            "{}/outQueue/{}/info",
+            configuration.geo.prefix, configuration.geo.suffix
+        )),
     ];
 
     #[cfg(feature = "telemetry")]
     init_tracer(&configuration.telemetry, "copycat").expect("Failed to init telemetry");
 
-    pipeline::run::<CopyCat, NoContext, GeoTopic>(
+    pipeline::run::<CopyCat, NoContext, GeoTopic, GeoTopic, Exchange, Exchange>(
         Arc::new(configuration),
         Arc::new(RwLock::new(context)),
         Arc::new(RwLock::new(SequenceNumber::new(u16::MAX.into()))),
