@@ -9,13 +9,16 @@
  * Authors: see CONTRIBUTORS.md
  */
 
+use super::confidence;
 use crate::exchange::etsi::angle::Angle;
 pub(crate) use crate::exchange::etsi::heading_from_etsi;
 use crate::exchange::etsi::map_extended_message::{Intersection, RoadSegment};
 use crate::exchange::etsi::perceived_object::PerceivedObject;
 use crate::exchange::etsi::reference_position::ReferencePosition;
 use crate::exchange::etsi::shape::Shape;
-use crate::exchange::etsi::timestamp_to_etsi;
+use crate::exchange::etsi::{
+    deserialize_etsi_timestamp, serialize_etsi_timestamp, timestamp_to_etsi,
+};
 use crate::exchange::message::content::Content;
 use crate::exchange::message::content_error::ContentError;
 use crate::exchange::message::content_error::ContentError::{NotAMortal, NotOriginatingVehicle};
@@ -64,6 +67,10 @@ pub struct CollectivePerceptionMessage {
 #[derive(Default, Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ManagementContainer {
     /// Reference time of the station.
+    #[serde(
+        serialize_with = "serialize_etsi_timestamp",
+        deserialize_with = "deserialize_etsi_timestamp"
+    )]
     pub reference_time: u64,
     /// Reference position of the station.
     pub reference_position: ReferencePosition,
@@ -94,11 +101,15 @@ pub struct OriginatingVehicleContainer {
 }
 
 #[serde_with::skip_serializing_none]
-#[derive(Default, Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Hash, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PerceptionRegion {
     /// Time difference between the last measurement and the current perception region.
     pub measurement_delta_time: i16,
     /// Confidence level for the perception region.
+    #[serde(
+        serialize_with = "confidence::serialize::<_, _, 1, 101>",
+        deserialize_with = "confidence::deserialize::<_, _, 1, 101>"
+    )]
     pub perception_region_confidence: u8,
     /// Shape of the perception region.
     pub perception_region_shape: Shape,
@@ -111,6 +122,19 @@ pub struct PerceptionRegion {
     /// List of perceived object identifiers that are within this perception region.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub perceived_object_ids: Vec<u16>,
+}
+
+impl Default for PerceptionRegion {
+    fn default() -> Self {
+        Self {
+            measurement_delta_time: 0,
+            perception_region_confidence: 101,
+            perception_region_shape: Shape::default(),
+            shadowing_applies: false,
+            sensor_id_list: Vec::new(),
+            perceived_object_ids: Vec::new(),
+        }
+    }
 }
 
 #[serde_with::skip_serializing_none]
@@ -157,6 +181,11 @@ pub struct SensorInformation {
     /// Perception region of the sensor.
     pub perception_region_shape: Option<Shape>,
     ///Homogeneous perception region confidence that can be assumed for the entire perception region shape of this sensor.
+    #[serde(
+        default,
+        serialize_with = "confidence::serialize::<_, _, 1, 101>",
+        deserialize_with = "confidence::deserialize::<_, _, 1, 101>"
+    )]
     pub perception_region_confidence: Option<u8>,
 }
 
@@ -245,7 +274,8 @@ impl Mobile for CollectivePerceptionMessage {
         if let Some(originating_vehicle_container) = &self.originating_vehicle_container {
             return Some(heading_from_etsi(
                 originating_vehicle_container.orientation_angle.value,
-            ));
+            ))
+            .filter(|_| originating_vehicle_container.orientation_angle.value <= 3600);
         }
         None
     }
