@@ -182,10 +182,22 @@ async fn main() {
 
     let context = NoContext::default();
     let topics = vec![
-        GeoTopic::from("default/outQueue/v2x/cam"),
-        GeoTopic::from("default/outQueue/v2x/cpm"),
-        GeoTopic::from("default/outQueue/v2x/denm"),
-        GeoTopic::from("default/outQueue/v2x/info"),
+        GeoTopic::from(format!(
+            "{}/outQueue/{}/cam",
+            configuration.geo.prefix, configuration.geo.suffix
+        )),
+        GeoTopic::from(format!(
+            "{}/outQueue/{}/cpm",
+            configuration.geo.prefix, configuration.geo.suffix
+        )),
+        GeoTopic::from(format!(
+            "{}/outQueue/{}/denm",
+            configuration.geo.prefix, configuration.geo.suffix
+        )),
+        GeoTopic::from(format!(
+            "{}/outQueue/{}/info",
+            configuration.geo.prefix, configuration.geo.suffix
+        )),
     ];
 
     #[cfg(feature = "telemetry")]
