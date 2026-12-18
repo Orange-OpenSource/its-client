@@ -14,7 +14,6 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, RwLock};
 
 use clap::{Arg, Command};
-use ini::Ini;
 use libits::client::application::analyzer::Analyzer;
 use libits::client::application::pipeline;
 use libits::client::configuration::Configuration;
@@ -38,7 +37,7 @@ pub struct CopyCat {
 #[derive(Default)]
 struct NoContext {}
 
-impl Analyzer<GeoTopic, NoContext> for CopyCat {
+impl Analyzer<GeoTopic, GeoTopic, Exchange, Exchange, NoContext> for CopyCat {
     fn new(
         configuration: Arc<Configuration>,
         _context: Arc<RwLock<NoContext>>,
@@ -165,33 +164,41 @@ async fn main() {
                 .short('c')
                 .long("config")
                 .value_name("CONFIG_FILE_PATH")
-                .default_value("examples/config.ini")
+                .default_value("examples/config.toml")
                 .help("Path to the configuration file"),
         )
         .get_matches();
 
-    let configuration = Configuration::try_from(
-        Ini::load_from_file(Path::new(
-            matches.get_one::<String>("config-file-path").unwrap(),
-        ))
-        .expect("Failed to load config file as Ini"),
-    )
-    .expect("Failed to create Configuration from loaded Ini");
+    let config_file_path = matches.get_one::<String>("config-file-path").unwrap();
+    let configuration = Configuration::try_from(Path::new(config_file_path))
+        .expect(format!("Failed to create Configuration from {}", config_file_path).as_str());
 
     let _logger = create_stdout_logger().expect("Logger initialization failed");
 
     let context = NoContext::default();
     let topics = vec![
-        GeoTopic::from("default/outQueue/v2x/cam"),
-        GeoTopic::from("default/outQueue/v2x/cpm"),
-        GeoTopic::from("default/outQueue/v2x/denm"),
-        GeoTopic::from("default/outQueue/v2x/info"),
+        GeoTopic::from(format!(
+            "{}/outQueue/{}/cam",
+            configuration.geo.prefix, configuration.geo.suffix
+        )),
+        GeoTopic::from(format!(
+            "{}/outQueue/{}/cpm",
+            configuration.geo.prefix, configuration.geo.suffix
+        )),
+        GeoTopic::from(format!(
+            "{}/outQueue/{}/denm",
+            configuration.geo.prefix, configuration.geo.suffix
+        )),
+        GeoTopic::from(format!(
+            "{}/outQueue/{}/info",
+            configuration.geo.prefix, configuration.geo.suffix
+        )),
     ];
 
     #[cfg(feature = "telemetry")]
     init_tracer(&configuration.telemetry, "copycat").expect("Failed to init telemetry");
 
-    pipeline::run::<CopyCat, NoContext, GeoTopic>(
+    pipeline::run::<CopyCat, NoContext, GeoTopic, GeoTopic, Exchange, Exchange>(
         Arc::new(configuration),
         Arc::new(RwLock::new(context)),
         Arc::new(RwLock::new(SequenceNumber::new(u16::MAX.into()))),
