@@ -73,9 +73,6 @@ pub mod exchange;
 #[cfg(feature = "mobility")]
 pub mod mobility;
 
-#[cfg(feature = "mobility")]
-pub(crate) mod monitor;
-
 /// MQTT and Telemetry clients implementation
 pub mod transport;
 
