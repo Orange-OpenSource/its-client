@@ -75,7 +75,7 @@ serde_json = "1.0.151"
 serde_repr = "0.1.21"
 thiserror = "2.0.20"
 threadpool = "1.8.1"
-flexi_logger = "0.31.10"
+flexi_logger = "0.32.1"
 rand = "0.10.2"
 
 [dependencies.base64]
@@ -83,7 +83,7 @@ version = "0.23.1"
 optional = true
 
 [dependencies.geo]
-version = "0.33.1"
+version = "0.34.0"
 optional = true
 
 [dependencies.opentelemetry]
@@ -107,7 +107,7 @@ optional = true
 
 [dependencies.rumqttc]
 package = "rumqttc-v5-next"
-version = "0.34.0"
+version = "0.35.0"
 default-features = false
 features = ["websocket", "use-rustls"]
 
@@ -135,7 +135,7 @@ chrono = "0.4.45"
 criterion = "0.8.2"
 flate2 = "1.1.9"
 lazy_static = "1.5.0"
-rusqlite = { version = "0.41.0", features = ["bundled"] }
+rusqlite = { version = "0.44.0", features = ["bundled"] }
 tar = "0.4.46"
 tempfile = "3.27.0"
 timer = "0.2.0"
