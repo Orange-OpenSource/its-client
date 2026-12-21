@@ -10,6 +10,7 @@
  */
 
 pub mod etsi;
+mod etsi_validation;
 pub mod message;
 pub mod mortal;
 pub mod sequence_number;

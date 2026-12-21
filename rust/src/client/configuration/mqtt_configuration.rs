@@ -31,10 +31,19 @@ impl Default for MqttConfiguration {
     }
 }
 
+/// Connection timeout used when the optional `connection_timeout` field is absent.
+const DEFAULT_CONNECTION_TIMEOUT_SECS: u64 = 10;
+/// Maximum packet size used when the optional `max_packet_size` field is absent.
+const DEFAULT_MAX_PACKET_SIZE: u32 = 10_000;
+
 impl TryFrom<&Properties> for MqttConfiguration {
     type Error = ConfigurationError;
 
     /// Tries to create an `MqttConfiguration` from the given properties.
+    ///
+    /// Every field that is present must be parseable: a malformed value is an
+    /// error, never a silent fallback to the default. Only an absent optional
+    /// field falls back to its documented default.
     ///
     /// # Arguments
     ///
@@ -50,38 +59,31 @@ impl TryFrom<&Properties> for MqttConfiguration {
             get_mandatory_from_properties::<String>("client_id", properties)?,
             (host, port),
         );
-        let max_packet_size =
-            get_optional_from_properties::<u32>("max_packet_size", properties)?.unwrap_or(10_000);
+        let max_packet_size = get_optional_from_properties::<u32>("max_packet_size", properties)?
+            .unwrap_or(DEFAULT_MAX_PACKET_SIZE);
         mqtt_options.set_max_packet_size(Some(max_packet_size));
 
-        if let Ok(Some(username)) = get_optional_from_properties::<String>("username", properties) {
-            if let Ok(Some(password)) =
-                get_optional_from_properties::<String>("password", properties)
+        if let Some(username) = get_optional_from_properties::<String>("username", properties)? {
+            if let Some(password) = get_optional_from_properties::<String>("password", properties)?
             {
                 mqtt_options.set_credentials(username, password);
             } else {
                 return Err(NoPassword);
             }
         }
-        if let Ok(Some(connection_timeout)) =
-            get_optional_from_properties::<u64>("connection_timeout", properties)
-        {
-            mqtt_options.set_connect_timeout(std::time::Duration::from_secs(connection_timeout));
-        }
+        let connection_timeout =
+            get_optional_from_properties::<u64>("connection_timeout", properties)?
+                .unwrap_or(DEFAULT_CONNECTION_TIMEOUT_SECS);
+        mqtt_options.set_connect_timeout(std::time::Duration::from_secs(connection_timeout));
 
-        let use_tls = get_optional_from_properties::<bool>("use_tls", properties)
-            .unwrap_or_default()
-            .unwrap_or_default();
-        let use_websocket = get_optional_from_properties::<bool>("use_websocket", properties)
-            .unwrap_or_default()
-            .unwrap_or_default();
+        let use_tls =
+            get_optional_from_properties::<bool>("use_tls", properties)?.unwrap_or_default();
+        let use_websocket =
+            get_optional_from_properties::<bool>("use_websocket", properties)?.unwrap_or_default();
 
-        let ca_file =
-            get_optional_from_properties::<String>("ca_file", properties).unwrap_or_default();
-        let cert_file =
-            get_optional_from_properties::<String>("cert_file", properties).unwrap_or_default();
-        let key_file =
-            get_optional_from_properties::<String>("key_file", properties).unwrap_or_default();
+        let ca_file = get_optional_from_properties::<String>("ca_file", properties)?;
+        let cert_file = get_optional_from_properties::<String>("cert_file", properties)?;
+        let key_file = get_optional_from_properties::<String>("key_file", properties)?;
 
         configure_transport(
             use_tls,
@@ -149,6 +151,47 @@ mod tests {
         properties.remove("client_id");
         let result = MqttConfiguration::try_from(&properties);
         assert!(result.is_err());
+    }
+
+    /// An optional field that is present must be parseable: a malformed
+    /// value is a configuration error, never a silent fallback.
+    #[test]
+    fn mqtt_configuration_rejects_malformed_optional_fields() {
+        for (key, value) in [
+            ("max_packet_size", "not_a_number"),
+            ("connection_timeout", "60s"),
+            ("use_tls", "yes"),
+            ("use_websocket", "1"),
+        ] {
+            let mut properties = create_properties();
+            properties.insert(key, value.to_string());
+            assert!(
+                MqttConfiguration::try_from(&properties).is_err(),
+                "malformed {key} = {value} accepted"
+            );
+        }
+    }
+
+    /// Valid optional values are applied, and absent optional fields fall
+    /// back to their documented defaults.
+    #[test]
+    fn mqtt_configuration_reads_optionals_and_defaults_them_when_absent() {
+        let mut properties = create_properties();
+        properties.insert("max_packet_size", "262144".to_string());
+        properties.insert("connection_timeout", "60".to_string());
+        let config = MqttConfiguration::try_from(&properties).unwrap();
+        assert_eq!(config.mqtt_options.max_packet_size(), Some(262144));
+        assert_eq!(
+            config.mqtt_options.connect_timeout(),
+            std::time::Duration::from_secs(60)
+        );
+
+        let config = MqttConfiguration::try_from(&create_properties()).unwrap();
+        assert_eq!(config.mqtt_options.max_packet_size(), Some(10_000));
+        assert_eq!(
+            config.mqtt_options.connect_timeout(),
+            std::time::Duration::from_secs(10)
+        );
     }
 
     #[test]
