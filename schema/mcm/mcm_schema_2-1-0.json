@@ -393,26 +393,29 @@
       "description": "This DF indicates the horizontal position confidence ellipse which represents the estimated accuracy with a confidence level of 95  %. The centre of the ellipse shape corresponds to the reference position point for which the position accuracy is evaluated.",
       "type": "object",
       "required": [
-        "semi_major_confidence",
-        "semi_minor_confidence",
+        "semi_major",
+        "semi_minor",
         "semi_major_orientation"
       ],
       "properties": {
-        "semi_major_confidence": {
+        "semi_major": {
           "type": "integer",
-          "description": "This DE indicates the horizontal position confidence value which represents the estimated absolute position accuracy, in one of the axis direction as defined in a shape of ellipse with a confidence level of 95 %",
+          "description": "Half of length of the major axis, i.e. distance between the centre point and major axis point of the position accuracy ellipse.",
+          "default": 4095,
           "minimum": 0,
           "maximum": 4095
         },
-        "semi_minor_confidence": {
+        "semi_minor": {
           "type": "integer",
-          "description": "This DE indicates the horizontal position confidence value which represents the estimated absolute position accuracy, in one of the axis direction as defined in a shape of ellipse with a confidence level of 95 %",
+          "description": "Half of length of the minor axis, i.e. distance between the centre point and minor axis point of the position accuracy ellipse.",
+          "default": 4095,
           "minimum": 0,
           "maximum": 4095
         },
         "semi_major_orientation": {
           "type": "integer",
-          "description": "This DE represents the orientation of the horizontal velocity vector with regards to the WGS84 north. When the information is not available, the DE shall be set to 3 601. The value 3600 shall not be used",
+          "description": "Orientation direction of the ellipse major axis of the position accuracy ellipse with regards to the WGS84 north.",
+          "default": 3601,
           "minimum": 0,
           "maximum": 3601
         }
