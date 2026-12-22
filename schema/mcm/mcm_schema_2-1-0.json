@@ -554,20 +554,79 @@
       "$comment": "'existing_group' has no explicit verb, unlike the other values in this enum (e.g. 'join_existing_group' would be expected). This reflects the current ETSI MCM TS 103 561 specification as-is, which is not yet stabilized and may contain such inconsistencies."
     },
     "current_state_advised_change": {
-      "type": "string",
-      "enum": [
-        "transit_to_human_driving_mode",
-        "transit_to_automated_driving_mode",
-        "leave_group",
-        "emergency_brake_triggering",
-        "stay_in_lane",
-        "stop",
-        "reset_stop",
-        "reset_stay_in_lane",
-        "stay_away_of_vehicle_with_station_id",
-        "reset_stay_away_of_vehicle",
-        "follow_me_with_min_time_inter_distance",
-        "join_group"
+      "description": "Advised change of the current state. Variants carrying no value are represented as strings; followMeWithMinTimeInterDistance and joinGroup carry their value as objects.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "transit_to_human_driving_mode",
+            "transit_to_automated_driving_mode",
+            "leave_group",
+            "emergency_brake_triggering",
+            "stay_in_lane",
+            "stop",
+            "reset_stop",
+            "reset_stay_in_lane",
+            "stay_away_of_vehicle_with_station_id",
+            "reset_stay_away_of_vehicle"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "follow_me_with_min_time_inter_distance"
+          ],
+          "properties": {
+            "follow_me_with_min_time_inter_distance": {
+              "type": "integer",
+              "description": "Minimum time interval distance in milliseconds.",
+              "minimum": 300,
+              "maximum": 2000
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "join_group"
+          ],
+          "properties": {
+            "join_group": {
+              "$ref": "#/$defs/join_group_state_change"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "join_group_state_change": {
+      "description": "State change used when joining a group. Variants carrying no value are represented as strings; withMinTimeInterDistance carries its value as an object.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "vehicle_synchronization",
+            "mode_long",
+            "mode_lat_left_lane",
+            "mode_lat_right_lane"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "with_min_time_inter_distance"
+          ],
+          "properties": {
+            "with_min_time_inter_distance": {
+              "type": "integer",
+              "description": "Minimum time interval distance in milliseconds.",
+              "minimum": 300,
+              "maximum": 2000
+            }
+          },
+          "additionalProperties": false
+        }
       ]
     },
     "advised_trr_container": {
