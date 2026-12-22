@@ -281,6 +281,8 @@
                     },
                     "submanoeuvres": {
                       "type": "array",
+                      "minItems": 0,
+                      "maxItems": 31,
                       "items": {
                         "type": "object",
                         "required": [
@@ -316,6 +318,8 @@
                     },
                     "manoeuvre_advice": {
                       "type": "array",
+                      "minItems": 1,
+                      "maxItems": 16,
                       "items": {
                         "$ref": "#/$defs/manoeuvre_advice"
                       }
@@ -324,6 +328,8 @@
                 },
                 "advised_manoeuvre_container": {
                   "type": "array",
+                  "minItems": 1,
+                  "maxItems": 16,
                   "items": {
                     "$ref": "#/$defs/manoeuvre_advice"
                   }
@@ -589,6 +595,8 @@
         },
         "submanoeuvres": {
           "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
           "items": {
             "type": "object",
             "required": [
@@ -655,12 +663,16 @@
         },
         "waypoints": {
           "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
           "items": {
             "$ref": "#/$defs/way_point"
           }
         },
         "heading": {
           "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
           "items": {
             "$ref": "#/$defs/wgs84_angle"
           }
