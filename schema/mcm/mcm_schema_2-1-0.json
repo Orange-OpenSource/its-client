@@ -74,7 +74,6 @@
             "generation_delta_time",
             "station_type",
             "itss_role",
-            "position",
             "mcm_data"
           ],
           "properties": {
@@ -196,6 +195,10 @@
                           "description": "Only present in MCM type 7 and type 4. started(0), inProgress(1), completed(2), terminated(3), chained(4)",
                           "minimum": 0,
                           "maximum": 4
+                        },
+                        "manoeuvre_response": {
+                          "$ref": "#/$defs/manoeuvre_response",
+                          "description": "Explicit response to an offer or a request, used with mcm_type = response."
                         }
                       }
                     },
