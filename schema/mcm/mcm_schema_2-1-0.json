@@ -425,14 +425,14 @@
       "description": "This DF provides the altitude and confidence level of an altitude information in a WGS84 coordinate system. The specific WGS84 coordinate system is specified by the corresponding standards applying this DE.",
       "type": "object",
       "required": [
-        "altitude_value",
-        "altitude_confidence"
+        "value",
+        "confidence"
       ],
       "properties": {
-        "altitude_value": {
+        "value": {
           "$ref": "#/$defs/altitude_value"
         },
-        "altitude_confidence": {
+        "confidence": {
           "type": "integer",
           "description": "This DE indicates the altitude confidence value which represents the estimated absolute accuracy of an altitude value of a geographical point with a default confidence level of 95 %. If required, the confidence level can be defined by the corresponding standards applying this DE. alt-000-01(0), alt-000-02(1), alt-000-05(2), alt-000-10(3), alt-000-20(4), alt-000-50(5), alt-001-00(6), alt-002-00(7), alt-005-00(8), alt-010-00(9), alt-020-00(10), alt-050-00(11), alt-100-00(12), alt-200-00(13), outOfRange(14), unavailable(15)",
           "minimum": 0,
