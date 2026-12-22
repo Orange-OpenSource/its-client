@@ -14,7 +14,6 @@ mod collector_str_topic;
 use crate::collector_str_topic::CollectorStrTopic;
 use chrono::Local;
 use clap::{Arg, Command};
-use ini::Ini;
 use libits::client::configuration::Configuration;
 use libits::client::configuration::configuration_error::ConfigurationError;
 use libits::client::configuration::mqtt_configuration::MqttConfiguration;
@@ -49,7 +48,7 @@ async fn main() {
                 .short('c')
                 .long("config")
                 .value_name("CONFIG_FILE_PATH")
-                .default_value("examples/config.ini")
+                .default_value("examples/config.toml")
                 .help("Path to the configuration file"),
         )
         .get_matches();
@@ -57,13 +56,9 @@ async fn main() {
     // Initialize logger
     let _logger = create_stdout_logger().expect("Logger initialization failed");
     // Load and parse configuration file
-    let mut configuration = Configuration::try_from(
-        Ini::load_from_file(Path::new(
-            matches.get_one::<String>("config-file-path").unwrap(),
-        ))
-        .expect("Failed to load config file as Ini"),
-    )
-    .expect("Failed to create Configuration from loaded Ini");
+    let config_file_path = matches.get_one::<String>("config-file-path").unwrap();
+    let mut configuration = Configuration::try_from(Path::new(config_file_path))
+        .expect(format!("Failed to create Configuration from {}", config_file_path).as_str());
     configuration
         .mqtt
         .mqtt_options
@@ -389,7 +384,7 @@ impl TryFrom<&Configuration> for ReceiverConfiguration {
                         }
                     };
                 let route_level = configuration
-                    .get::<u8>(Some(RECEIVER_SECTION), "route_level")
+                    .get_integer::<u8>(Some(RECEIVER_SECTION), "route_level")
                     .ok();
                 if topic_list.is_empty() {
                     Ok(ReceiverConfiguration::default())
@@ -452,7 +447,7 @@ impl TryFrom<&Configuration> for ExporterConfiguration {
     fn try_from(configuration: &Configuration) -> Result<Self, Self::Error> {
         match &configuration.custom_settings {
             Some(custom_settings) => Ok(ExporterConfiguration {
-                stdout: match configuration.get::<bool>(Some(EXPORTER_SECTION), "stdout") {
+                stdout: match configuration.get_boolean(Some(EXPORTER_SECTION), "stdout") {
                     Ok(true) => Some(StdoutExporterConfiguration {}),
                     Ok(false) => None,
                     Err(e) => {
@@ -460,13 +455,13 @@ impl TryFrom<&Configuration> for ExporterConfiguration {
                         None
                     }
                 },
-                file: match configuration.get::<bool>(Some(EXPORTER_SECTION), "file") {
+                file: match configuration.get_boolean(Some(EXPORTER_SECTION), "file") {
                     Ok(true) => Some(FileExporterConfiguration {
                         directory: configuration
-                            .get::<String>(Some(EXPORTER_SECTION), "file_directory")
+                            .get_string(Some(EXPORTER_SECTION), "file_directory")
                             .unwrap_or("/data/collector".to_string()),
                         max_line_count: configuration
-                            .get(Some(EXPORTER_SECTION), "file_nb_line")
+                            .get_integer(Some(EXPORTER_SECTION), "file_nb_line")
                             .unwrap_or(10000),
                     }),
                     Ok(false) => None,
@@ -475,11 +470,19 @@ impl TryFrom<&Configuration> for ExporterConfiguration {
                         None
                     }
                 },
-                mqtt: match configuration.get::<bool>(Some(EXPORTER_SECTION), "mqtt") {
+                mqtt: match configuration.get_boolean(Some(EXPORTER_SECTION), "mqtt") {
                     Ok(true) => {
-                        let exporter_section = match custom_settings.section(Some(EXPORTER_SECTION))
-                        {
-                            Some(section) => section,
+                        let exporter_section = match custom_settings.get(EXPORTER_SECTION) {
+                            Some(section) => {
+                                if let Some(section) = section.as_table() {
+                                    section
+                                } else {
+                                    return Err(ConfigurationError::TypeError(
+                                        EXPORTER_SECTION,
+                                        "toml::Table",
+                                    ));
+                                }
+                            }
                             None => {
                                 info!(" Exporter mqtt not configured: no section found");
                                 return Err(ConfigurationError::NoCustomSettings);
@@ -647,14 +650,14 @@ mod tests {
     #[test]
     fn exporter_configuration_with_all_the_sections() {
         let mut configuration = Configuration::default();
-        configuration.set(Some(EXPORTER_SECTION), "stdout", "true");
-        configuration.set(Some(EXPORTER_SECTION), "file", "true");
-        configuration.set(Some(EXPORTER_SECTION), "mqtt", "true");
+        configuration.set(Some(EXPORTER_SECTION), "stdout", true);
+        configuration.set(Some(EXPORTER_SECTION), "file", true);
+        configuration.set(Some(EXPORTER_SECTION), "mqtt", true);
         // if mqtt is true, we need to set the mqtt options
         configuration.set(Some(EXPORTER_SECTION), "host", "localhost");
-        configuration.set(Some(EXPORTER_SECTION), "port", "1883");
-        configuration.set(Some(EXPORTER_SECTION), "use_tls", "false");
-        configuration.set(Some(EXPORTER_SECTION), "use_websocket", "false");
+        configuration.set(Some(EXPORTER_SECTION), "port", 1883);
+        configuration.set(Some(EXPORTER_SECTION), "use_tls", false);
+        configuration.set(Some(EXPORTER_SECTION), "use_websocket", false);
         configuration.set(Some(EXPORTER_SECTION), "client_id", "collector_client");
         let exporter_config = ExporterConfiguration::try_from(&configuration).unwrap();
         assert!(exporter_config.stdout.is_some());
@@ -669,25 +672,25 @@ mod tests {
         configuration.set(Some(EXPORTER_SECTION), "file", "invalid");
         configuration.set(Some(EXPORTER_SECTION), "mqtt", "invalid");
         let exporter_config = ExporterConfiguration::try_from(&configuration).unwrap();
-        assert!(!exporter_config.stdout.is_some());
-        assert!(!exporter_config.file.is_some());
-        assert!(!exporter_config.mqtt.is_some());
+        assert!(exporter_config.stdout.is_none());
+        assert!(exporter_config.file.is_none());
+        assert!(exporter_config.mqtt.is_none());
     }
 
     #[test]
     fn exporter_configuration_with_stdout_section() {
         let mut configuration = Configuration::default();
-        configuration.set(Some(EXPORTER_SECTION), "stdout", "true");
+        configuration.set(Some(EXPORTER_SECTION), "stdout", true);
         let exporter_config = ExporterConfiguration::try_from(&configuration).unwrap();
         assert!(exporter_config.stdout.is_some());
-        assert!(!exporter_config.file.is_some());
-        assert!(!exporter_config.mqtt.is_some());
+        assert!(exporter_config.file.is_none());
+        assert!(exporter_config.mqtt.is_none());
     }
 
     #[test]
     fn exporter_configuration_with_file_section() {
         let mut configuration = Configuration::default();
-        configuration.set(Some(EXPORTER_SECTION), "file", "true");
+        configuration.set(Some(EXPORTER_SECTION), "file", true);
         let exporter_config = ExporterConfiguration::try_from(&configuration).unwrap();
         assert!(!exporter_config.stdout.is_some());
         assert!(exporter_config.file.is_some());
@@ -700,29 +703,29 @@ mod tests {
     #[test]
     fn exporter_configuration_with_mqtt_section() {
         let mut configuration = Configuration::default();
-        configuration.set(Some(EXPORTER_SECTION), "mqtt", "true");
+        configuration.set(Some(EXPORTER_SECTION), "mqtt", true);
         // if mqtt is true, we need to set the mqtt options
         configuration.set(Some(EXPORTER_SECTION), "host", "localhost");
-        configuration.set(Some(EXPORTER_SECTION), "port", "1883");
-        configuration.set(Some(EXPORTER_SECTION), "use_tls", "false");
-        configuration.set(Some(EXPORTER_SECTION), "use_websocket", "false");
+        configuration.set(Some(EXPORTER_SECTION), "port", 1883);
+        configuration.set(Some(EXPORTER_SECTION), "use_tls", false);
+        configuration.set(Some(EXPORTER_SECTION), "use_websocket", false);
         configuration.set(Some(EXPORTER_SECTION), "client_id", "collector_client");
         let exporter_config = ExporterConfiguration::try_from(&configuration).unwrap();
-        assert!(!exporter_config.stdout.is_some());
-        assert!(!exporter_config.file.is_some());
+        assert!(exporter_config.stdout.is_none());
+        assert!(exporter_config.file.is_none());
         assert!(exporter_config.mqtt.is_some());
     }
 
     #[test]
     fn exporter_configuration_with_custom_file_section() {
         let mut configuration = Configuration::default();
-        configuration.set(Some(EXPORTER_SECTION), "file", "true");
+        configuration.set(Some(EXPORTER_SECTION), "file", true);
         configuration.set(Some(EXPORTER_SECTION), "file_directory", "/custom/path");
-        configuration.set(Some(EXPORTER_SECTION), "file_nb_line", "5000");
+        configuration.set(Some(EXPORTER_SECTION), "file_nb_line", 5000);
         let exporter_config = ExporterConfiguration::try_from(&configuration).unwrap();
-        assert!(!exporter_config.stdout.is_some());
+        assert!(exporter_config.stdout.is_none());
         assert!(exporter_config.file.is_some());
-        assert!(!exporter_config.mqtt.is_some());
+        assert!(exporter_config.mqtt.is_none());
         let file_exporter = exporter_config.file.unwrap();
         assert_eq!(file_exporter.directory, "/custom/path");
         assert_eq!(file_exporter.max_line_count, 5000);
@@ -731,24 +734,24 @@ mod tests {
     #[test]
     fn exporter_configuration_with_custom_mqtt_section() {
         let mut configuration = Configuration::default();
-        configuration.set(Some(EXPORTER_SECTION), "mqtt", "true");
+        configuration.set(Some(EXPORTER_SECTION), "mqtt", true);
         configuration.set(Some(EXPORTER_SECTION), "host", "localhost");
-        configuration.set(Some(EXPORTER_SECTION), "port", "1883");
-        configuration.set(Some(EXPORTER_SECTION), "use_tls", "true");
-        configuration.set(Some(EXPORTER_SECTION), "use_websocket", "true");
+        configuration.set(Some(EXPORTER_SECTION), "port", 1883);
+        configuration.set(Some(EXPORTER_SECTION), "use_tls", true);
+        configuration.set(Some(EXPORTER_SECTION), "use_websocket", true);
         configuration.set(Some(EXPORTER_SECTION), "client_id", "collector_client");
-        configuration.set(Some(EXPORTER_SECTION), "connection_timeout", "10");
+        configuration.set(Some(EXPORTER_SECTION), "connection_timeout", 10);
         configuration.set(Some(EXPORTER_SECTION), "username", "user");
         configuration.set(Some(EXPORTER_SECTION), "password", "pwd");
         configuration.set(
             Some(EXPORTER_SECTION),
             "topic_level_update_list",
-            "\"1=my-project\",\"2=client\"",
+            vec!["1=my-project", "2=client"],
         );
 
         let exporter_config = ExporterConfiguration::try_from(&configuration).unwrap();
-        assert!(!exporter_config.stdout.is_some());
-        assert!(!exporter_config.file.is_some());
+        assert!(exporter_config.stdout.is_none());
+        assert!(exporter_config.file.is_none());
         assert!(exporter_config.mqtt.is_some());
         let mqtt_exporter = exporter_config.mqtt.unwrap();
         assert_eq!(
@@ -795,7 +798,11 @@ mod tests {
     #[test]
     fn receiver_configuration_with_topic_list() {
         let mut configuration = Configuration::default();
-        configuration.set(Some("receiver"), "topic_list", "#,/topic/1,/topic/2");
+        configuration.set(
+            Some("receiver"),
+            "topic_list",
+            vec!["#", "/topic/1", "/topic/2"],
+        );
         let receiver_config = ReceiverConfiguration::try_from(&configuration).unwrap();
         assert_eq!(
             receiver_config.topic_list,
@@ -807,7 +814,7 @@ mod tests {
     #[test]
     fn receiver_configuration_with_route_level() {
         let mut configuration = Configuration::default();
-        configuration.set(Some("receiver"), "route_level", "10");
+        configuration.set(Some("receiver"), "route_level", 10);
         let receiver_config = ReceiverConfiguration::try_from(&configuration).unwrap();
         assert_eq!(receiver_config.topic_list, vec!["#".to_string()]);
         assert_eq!(receiver_config.route_level, None); // Should use default
@@ -816,11 +823,11 @@ mod tests {
     #[test]
     fn receiver_configuration_with_topic_list_and_route_level() {
         let mut configuration = Configuration::default();
-        configuration.set(Some("receiver"), "topic_list", "/topic/1,/topic/2");
-        configuration.set(Some("receiver"), "route_level", "1");
+        configuration.set(Some("receiver"), "topic_list", vec!["/topic/1", "/topic/2"]);
+        configuration.set(Some("receiver"), "route_level", 1);
         let receiver_config = ReceiverConfiguration::try_from(&configuration).unwrap();
         assert_eq!(receiver_config.topic_list, vec!["/topic/1", "/topic/2"]);
-        assert_eq!(receiver_config.route_level, Some(1),);
+        assert_eq!(receiver_config.route_level, Some(1));
     }
 
     #[test]
@@ -872,7 +879,7 @@ mod tests {
     #[test]
     fn exporter_configuration_with_mqtt_section_missing_host() {
         let mut configuration = Configuration::default();
-        configuration.set(Some(EXPORTER_SECTION), "mqtt", "true");
+        configuration.set(Some(EXPORTER_SECTION), "mqtt", true);
         let result = ExporterConfiguration::try_from(&configuration);
         assert!(result.is_err());
     }
@@ -880,11 +887,11 @@ mod tests {
     #[test]
     fn exporter_configuration_with_mqtt_section_and_invalid_topic_level_updates() {
         let mut configuration = Configuration::default();
-        configuration.set(Some(EXPORTER_SECTION), "mqtt", "true");
+        configuration.set(Some(EXPORTER_SECTION), "mqtt", true);
         configuration.set(Some(EXPORTER_SECTION), "host", "localhost");
-        configuration.set(Some(EXPORTER_SECTION), "port", "1883");
-        configuration.set(Some(EXPORTER_SECTION), "use_tls", "false");
-        configuration.set(Some(EXPORTER_SECTION), "use_websocket", "false");
+        configuration.set(Some(EXPORTER_SECTION), "port", 1883);
+        configuration.set(Some(EXPORTER_SECTION), "use_tls", false);
+        configuration.set(Some(EXPORTER_SECTION), "use_websocket", false);
         configuration.set(Some(EXPORTER_SECTION), "client_id", "test-client");
         configuration.set(
             Some(EXPORTER_SECTION),
@@ -906,13 +913,17 @@ mod tests {
     #[test]
     fn exporter_configuration_with_mqtt_section_and_empty_topic_level_updates() {
         let mut configuration = Configuration::default();
-        configuration.set(Some(EXPORTER_SECTION), "mqtt", "true");
+        configuration.set(Some(EXPORTER_SECTION), "mqtt", true);
         configuration.set(Some(EXPORTER_SECTION), "host", "localhost");
-        configuration.set(Some(EXPORTER_SECTION), "port", "1883");
-        configuration.set(Some(EXPORTER_SECTION), "use_tls", "false");
-        configuration.set(Some(EXPORTER_SECTION), "use_websocket", "false");
+        configuration.set(Some(EXPORTER_SECTION), "port", 1883);
+        configuration.set(Some(EXPORTER_SECTION), "use_tls", false);
+        configuration.set(Some(EXPORTER_SECTION), "use_websocket", false);
         configuration.set(Some(EXPORTER_SECTION), "client_id", "test-client");
-        configuration.set(Some(EXPORTER_SECTION), "topic_level_update_list", "");
+        configuration.set(
+            Some(EXPORTER_SECTION),
+            "topic_level_update_list",
+            Vec::<String>::new(),
+        );
 
         let exporter_config = ExporterConfiguration::try_from(&configuration).unwrap();
         assert!(exporter_config.mqtt.is_some());

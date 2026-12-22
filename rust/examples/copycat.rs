@@ -14,7 +14,6 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, RwLock};
 
 use clap::{Arg, Command};
-use ini::Ini;
 use libits::client::application::analyzer::Analyzer;
 use libits::client::application::pipeline;
 use libits::client::configuration::Configuration;
@@ -111,7 +110,7 @@ impl Analyzer<GeoTopic, GeoTopic, Exchange, Exchange, NoContext> for CopyCat {
                                 &mobile_message.id(),
                             );
 
-                            // we compute a fake station id (it may be replace by a station base call)
+                            // we compute a fake station id (it may be replaced by a station base call)
                             let station_id = match &mobile_message.id() {
                                 &id if id > (u32::MAX - 100000) => id - 100000,
                                 id => id + 100000,
@@ -165,18 +164,14 @@ async fn main() {
                 .short('c')
                 .long("config")
                 .value_name("CONFIG_FILE_PATH")
-                .default_value("examples/config.ini")
+                .default_value("examples/config.toml")
                 .help("Path to the configuration file"),
         )
         .get_matches();
 
-    let configuration = Configuration::try_from(
-        Ini::load_from_file(Path::new(
-            matches.get_one::<String>("config-file-path").unwrap(),
-        ))
-        .expect("Failed to load config file as Ini"),
-    )
-    .expect("Failed to create Configuration from loaded Ini");
+    let config_file_path = matches.get_one::<String>("config-file-path").unwrap();
+    let configuration = Configuration::try_from(Path::new(config_file_path))
+        .unwrap_or_else(|_| panic!("Failed to create Configuration from {}", config_file_path));
 
     let _logger = create_stdout_logger().expect("Logger initialization failed");
 

@@ -9,13 +9,12 @@
  * Authors: see CONTRIBUTORS.md
  */
 use crate::client::configuration::configuration_error::ConfigurationError;
+#[cfg(feature = "mobility")]
+use crate::client::configuration::configuration_error::ConfigurationError::TypeError;
 use crate::client::configuration::configuration_error::ConfigurationError::{
     FileNotFound, InvalidFileType,
 };
-use crate::client::configuration::{
-    Configuration, get_mandatory_from_properties, pick_mandatory_section,
-};
-use ini::Ini;
+use crate::client::configuration::{Configuration, get_mandatory_string, pick_mandatory_section};
 use log::{info, warn};
 use serde::Deserialize;
 use std::fs;
@@ -49,35 +48,16 @@ struct Identity {
 ///   }
 ///   ```
 pub(crate) fn override_with_identity(
-    ini_configuration: &mut Ini,
+    toml_configuration: &mut toml::Table,
     configuration: &mut Configuration,
 ) -> Result<(), ConfigurationError> {
-    match pick_mandatory_section("identity", ini_configuration) {
+    match pick_mandatory_section("identity", toml_configuration) {
         Ok(identity) => {
-            let file_name = get_mandatory_from_properties::<String>("file", &identity)?;
+            let file_name = get_mandatory_string(None, "file", &identity)?;
 
             match fs::read_to_string(&file_name) {
                 Ok(json_str) => match serde_json::from_str::<Identity>(&json_str) {
-                    Ok(identity) => {
-                        let current_client_id =
-                            configuration.mqtt.mqtt_options.client_id().to_string();
-                        configuration
-                            .mqtt
-                            .mqtt_options
-                            .set_client_id(format!("{}-{}", current_client_id, identity.id));
-                        configuration.mqtt.mqtt_options.set_credentials(
-                            identity.username.clone(),
-                            identity.password.as_bytes().to_vec(),
-                        );
-
-                        #[cfg(feature = "telemetry")]
-                        {
-                            configuration.telemetry.username = Some(identity.username);
-                            configuration.telemetry.password = Some(identity.password);
-                        }
-
-                        Ok(())
-                    }
+                    Ok(identity) => do_override(identity, configuration),
                     Err(e) => {
                         warn!("{}", e);
                         Err(InvalidFileType(file_name))
@@ -99,22 +79,214 @@ pub(crate) fn override_with_identity(
     }
 }
 
+fn do_override(
+    identity: Identity,
+    configuration: &mut Configuration,
+) -> Result<(), ConfigurationError> {
+    let current_client_id = configuration.mqtt.mqtt_options.client_id().to_string();
+    configuration
+        .mqtt
+        .mqtt_options
+        .set_client_id(format!("{}_{}", current_client_id, identity.id));
+    configuration.mqtt.mqtt_options.set_credentials(
+        identity.username.clone(),
+        identity.password.as_bytes().to_vec(),
+    );
+
+    #[cfg(feature = "mobility")]
+    {
+        configuration.mobility.source_uuid = configuration.mqtt.mqtt_options.client_id();
+
+        if let Ok(as_u32) = identity.id.parse::<u32>() {
+            configuration.mobility.station_id = as_u32;
+        } else {
+            return Err(TypeError("identity.id", "u32"));
+        }
+    }
+
+    #[cfg(feature = "telemetry")]
+    {
+        configuration.telemetry.username = Some(identity.username);
+        configuration.telemetry.password = Some(identity.password);
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ini::Ini;
+    #[cfg(feature = "mobility")]
+    use crate::client::configuration::MobilityConfiguration;
+    #[cfg(feature = "telemetry")]
+    use crate::client::configuration::TelemetryConfiguration;
+    use crate::client::configuration::mqtt_configuration::MqttConfiguration;
+    use rumqttc::{Broker, ConnectAuth, MqttOptions, MqttOptionsBuilder};
+    use std::str::FromStr;
 
     #[test]
     fn missing_section_returns_ok() {
-        let ini_str = r#"
+        let toml_str = r#"
         [not_identity]
-        file=/dev/null        
+        file="/dev/null"
         "#;
-        let mut ini_cfg = Ini::load_from_str(ini_str).unwrap();
+        let mut toml_cfg =
+            toml::Table::from_str(toml_str).expect("Failed to create TOM configuration");
         let mut configuration = Configuration::default();
 
-        let result = override_with_identity(&mut ini_cfg, &mut configuration);
+        let result = override_with_identity(&mut toml_cfg, &mut configuration);
 
         assert!(result.is_ok());
+    }
+
+    #[test]
+    fn mqtt_client_id_is_suffixed() {
+        let identity = Identity {
+            id: "192837465".to_string(),
+            username: "user".to_string(),
+            password: "passwd".to_string(),
+        };
+        let mut configuration = Configuration {
+            mqtt: MqttConfiguration {
+                mqtt_options: MqttOptions::new("com_test".to_string(), Broker::from("localhost")),
+            },
+            custom_settings: None,
+            ..Default::default()
+        };
+
+        let result = do_override(identity, &mut configuration);
+
+        assert!(result.is_ok());
+        assert_eq!(
+            configuration.mqtt.mqtt_options.client_id(),
+            "com_test_192837465"
+        );
+    }
+
+    #[test]
+    fn mqtt_credentials_are_overridden() {
+        let identity = Identity {
+            id: "192837465".to_string(),
+            username: "user".to_string(),
+            password: "passwd".to_string(),
+        };
+        let mut configuration = Configuration {
+            mqtt: MqttConfiguration {
+                mqtt_options: MqttOptionsBuilder::new(
+                    "com_test".to_string(),
+                    Broker::from("localhost"),
+                )
+                .username("john")
+                .password("d0e!")
+                .build(),
+            },
+            custom_settings: None,
+            ..Default::default()
+        };
+
+        let result = do_override(identity, &mut configuration);
+
+        assert!(result.is_ok());
+        assert_eq!(
+            configuration.mqtt.mqtt_options.auth(),
+            &ConnectAuth::UsernamePassword {
+                username: "user".to_string(),
+                password: "passwd".as_bytes().into()
+            }
+        )
+    }
+
+    #[test]
+    #[cfg(feature = "mobility")]
+    fn source_uuid_is_suffixed_client_id() {
+        let identity = Identity {
+            id: "192837465".to_string(),
+            username: "user".to_string(),
+            password: "passwd".to_string(),
+        };
+        let mut configuration = Configuration {
+            mqtt: MqttConfiguration {
+                mqtt_options: MqttOptions::new("com_test".to_string(), Broker::from("localhost")),
+            },
+            mobility: MobilityConfiguration {
+                source_uuid: "0836656565".to_string(),
+                ..Default::default()
+            },
+            custom_settings: None,
+            ..Default::default()
+        };
+
+        let result = do_override(identity, &mut configuration);
+
+        assert!(result.is_ok());
+        assert_eq!(
+            configuration.mobility.source_uuid,
+            configuration.mqtt.mqtt_options.client_id()
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "mobility")]
+    fn station_id_is_overridden() {
+        let identity = Identity {
+            id: "192837465".to_string(),
+            username: "user".to_string(),
+            password: "passwd".to_string(),
+        };
+        let mut configuration = Configuration {
+            mobility: MobilityConfiguration {
+                station_id: 8366565,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+
+        let result = do_override(identity, &mut configuration);
+
+        assert!(result.is_ok());
+        assert_eq!(configuration.mobility.station_id, 192837465);
+    }
+
+    #[test]
+    #[cfg(feature = "telemetry")]
+    fn telemetry_credentials_are_overridden() {
+        let identity = Identity {
+            id: "192837465".to_string(),
+            username: "user".to_string(),
+            password: "passwd".to_string(),
+        };
+        let mut configuration = Configuration {
+            mqtt: MqttConfiguration {
+                mqtt_options: MqttOptions::new("com_test".to_string(), Broker::from("localhost")),
+            },
+            telemetry: TelemetryConfiguration {
+                username: Some("john".to_string()),
+                password: Some("d0e!".to_string()),
+                ..Default::default()
+            },
+            custom_settings: None,
+            ..Default::default()
+        };
+
+        let result = do_override(identity, &mut configuration);
+
+        assert!(result.is_ok());
+        assert_eq!(configuration.telemetry.username, Some("user".to_string()));
+        assert_eq!(configuration.telemetry.password, Some("passwd".to_string()));
+    }
+
+    #[test]
+    #[cfg(feature = "mobility")]
+    fn too_big_integer_for_station_id_raises_err() {
+        let identity = Identity {
+            id: "1928374656548".to_string(),
+            username: "user".to_string(),
+            password: "passwd".to_string(),
+        };
+        let mut configuration = Configuration::default();
+
+        let result = do_override(identity, &mut configuration);
+
+        assert!(result.is_err());
     }
 }

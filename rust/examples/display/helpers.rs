@@ -20,6 +20,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 ///
 /// Delegates to [`Content::as_mobile`] for all message types and falls back to
 /// CPM reference position when no mobile projection is available.
+#[allow(dead_code)]
 pub fn extract_position(message: &Message) -> Option<(f64, f64)> {
     let position = message.as_mobile().map_or_else(
         |_| match message {
@@ -38,6 +39,7 @@ pub fn extract_position(message: &Message) -> Option<(f64, f64)> {
 ///
 /// Returns `0.0` when the message does not implement [`Mobile`] or confidence
 /// is unavailable.
+#[allow(dead_code)]
 pub fn extract_confidence(message: &Message) -> f64 {
     message
         .as_mobile()
@@ -50,6 +52,7 @@ pub fn extract_confidence(message: &Message) -> f64 {
 ///
 /// Uses the SDK's [`MobilePerceivedObject`] to compute each object's geodetic
 /// position from the CPM's reference position and Cartesian offsets.
+#[allow(dead_code)]
 pub fn extract_perceived_objects(cpm: &CollectivePerceptionMessage) -> Vec<(f64, f64, f64)> {
     cpm.mobile_perceived_object_list(None)
         .iter()
@@ -107,6 +110,16 @@ fn epoch_days_to_date(days: i64) -> String {
     };
     let year = if month <= 2 { year + 1 } else { year };
     format!("{:04}-{:02}-{:02}", year, month, day)
+}
+
+#[allow(dead_code)]
+pub fn load_toml_section(config: &toml::Table, section: &str) -> toml::Table {
+    toml::Table::try_from(
+        config
+            .get(section)
+            .unwrap_or_else(|| panic!("Missing mandatory section {}", section)),
+    )
+    .unwrap_or_else(|_| panic!("{} must be a section", section))
 }
 
 #[cfg(test)]
