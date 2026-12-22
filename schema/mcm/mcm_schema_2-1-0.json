@@ -896,7 +896,7 @@
       "type": "object",
       "properties": {},
       "additionalProperties": false,
-      "$comment": "This object is intentionally empty (NULL in the ASN.1 specification) but is retained because it is required at several places in the schema. Its presence ensures compliance with the ASN.1 specification on which this schema is based."
+      "$comment": "This object is intentionally empty but is retained because it is required at several places in the schema. Its presence ensures compliance with the ASN.1 specification on which this schema is based."
     }
   }
 }
