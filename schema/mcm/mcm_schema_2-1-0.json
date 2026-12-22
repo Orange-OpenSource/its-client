@@ -807,14 +807,29 @@
       "maximum": 1800000001
     },
     "manoeuvre_response": {
-      "type": "string",
-      "enum": [
-        "offer_accept",
-        "offer_decline",
-        "request_accept",
-        "request_decline"
-      ],
-      "$comment": "This CHOICE has data-carrying variant(s) 'request_decline' that would appear as optional sibling fields in a parent SEQUENCE if this type were used."
+      "description": "Response to an offer or request. Variants carrying no value are represented as strings; requestDecline carries its reason as an object.",
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": [
+            "offer_accept",
+            "offer_decline",
+            "request_accept"
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "request_decline"
+          ],
+          "properties": {
+            "request_decline": {
+              "$ref": "#/$defs/request_decline_reason"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
     },
     "rllc": {
       "description": "RLLC (Required Left Lanes Count): per-lane-offset flags indicating which lanes to the left of the current lane are required by the manoeuvre. Index 0 corresponds to the named bit 'currentLane'; indices 1-7 are reserved/undefined in the current version of the specification.",
