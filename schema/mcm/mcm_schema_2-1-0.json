@@ -788,18 +788,21 @@
     "altitude_value": {
       "type": "integer",
       "description": "Altitude value in a WGS84 coordinate system, in 0.01 metre steps. negativeOutOfRange(-100000), positiveOutOfRange(800000), unavailable(800001)",
+      "default": 800001,
       "minimum": -100000,
       "maximum": 800001
     },
     "latitude_value": {
       "type": "integer",
       "description": "Latitude in 10^-7 degree. unavailable(900000001)",
+      "default": 900000001,
       "minimum": -900000000,
       "maximum": 900000001
     },
     "longitude_value": {
       "type": "integer",
       "description": "Longitude in 10^-7 degree. valueNotUsed(-1800000000), unavailable(1800000001)",
+      "default": 1800000001,
       "minimum": -1800000000,
       "maximum": 1800000001
     },
