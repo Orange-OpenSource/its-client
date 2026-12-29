@@ -1,6 +1,14 @@
 name: Java iot3-mobility
 
-on: [push, pull_request]
+on:
+  push:
+    paths:
+      - '.github/workflows/java_iot3-mobility.yml'
+      - 'java/**'
+  pull_request:
+    paths:
+      - '.github/workflows/java_iot3-mobility.yml'
+      - 'java/**'
 
 jobs:
   build:

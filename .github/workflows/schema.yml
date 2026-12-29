@@ -1,6 +1,14 @@
 name: Schema validation
 
-on: [push, pull_request]
+on:
+  push:
+    paths:
+      - '.github/workflows/schema.yml'
+      - 'schema/**'
+  pull_request:
+    paths:
+      - '.github/workflows/schema.yml'
+      - 'schema/**'
 
 jobs:
   prepare:

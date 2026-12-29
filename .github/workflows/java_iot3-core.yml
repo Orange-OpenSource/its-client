@@ -1,6 +1,14 @@
 name: Java iot3-core
 
-on: [push, pull_request]
+on:
+  push:
+    paths:
+      - '.github/workflows/java_iot3-core.yml'
+      - 'java/**'
+  pull_request:
+    paths:
+      - '.github/workflows/java_iot3-core.yml'
+      - 'java/**'
 
 jobs:
   build:

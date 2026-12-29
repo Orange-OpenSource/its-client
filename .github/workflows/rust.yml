@@ -1,6 +1,14 @@
 name: Rust
 
-on: [ push, pull_request ]
+on:
+  push:
+    paths:
+      - '.github/workflows/rust.yml'
+      - 'rust/**'
+  pull_request:
+    paths:
+      - '.github/workflows/rust.yml'
+      - 'rust/**'
 
 env:
   CARGO_TERM_COLOR: always

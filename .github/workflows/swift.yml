@@ -8,12 +8,18 @@ on:
       - 'swift-*'
     tags:
       - '*'
+    paths:
+      - '.github/workflows/swift.yml'
+      - 'swift/**'
 
   pull_request:
     types:
       - opened
       - synchronize
       - reopened
+    paths:
+      - '.github/workflows/swift.yml'
+      - 'swift/**'
 
 jobs:
   build:
