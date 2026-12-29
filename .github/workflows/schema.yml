@@ -70,4 +70,4 @@ jobs:
             urllib3==2.5.0
       - name: Validate one schema
         run: |
-          ./schema/validate ${{ matrix.schema }}
+          ./schema/validate --meta-dir schema/json ${{ matrix.schema }}
