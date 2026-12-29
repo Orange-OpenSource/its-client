@@ -3,23 +3,40 @@
 import argparse
 import json
 import jsonschema
-import requests
+import os
+import urllib.parse
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('SCHEMA', help='JSON schema to validate')
+    parser.add_argument(
+        "--meta-dir",
+        required=True,
+        help="Directory containing the JSON meta-schemas to validate with",
+    )
+    parser.add_argument(
+        "SCHEMA",
+        help="JSON schema to validate",
+    )
     args = parser.parse_args()
 
-    if 'Draft202012Validator' not in dir(jsonschema):
-        raise Exception('jsonschema version too old; at least 4.0.0'
-                        ' (or better, 4.9.1) needed for Draft 2020-12')
+    if "Draft202012Validator" not in dir(jsonschema):
+        raise Exception(
+            "jsonschema version too old; at least 4.0.0"
+            " (or better, 4.9.1) needed for Draft 2020-12"
+        )
 
-    with open(args.SCHEMA, 'rb') as f:
+    with open(args.SCHEMA, "rb") as f:
         schema = json.load(f)
 
-    r = requests.get(schema['$schema'])
-    meta_schema = json.loads(r.content)
+    with open(
+        os.path.join(
+            args.meta_dir,
+            urllib.parse.quote(schema["$schema"], safe=""),
+        ),
+        "r",
+    ) as f:
+        meta_schema = json.load(f)
 
     jsonschema.validate(schema=meta_schema, instance=schema)
 

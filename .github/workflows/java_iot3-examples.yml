@@ -1,6 +1,14 @@
 name: Java iot3-examples
 
-on: [push, pull_request]
+on:
+  push:
+    paths:
+      - '.github/workflows/java_iot3-examples.yml'
+      - 'java/**'
+  pull_request:
+    paths:
+      - '.github/workflows/java_iot3-examples.yml'
+      - 'java/**'
 
 jobs:
   build:

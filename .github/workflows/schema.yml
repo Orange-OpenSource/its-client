@@ -1,6 +1,14 @@
 name: Schema validation
 
-on: [push, pull_request]
+on:
+  push:
+    paths:
+      - '.github/workflows/schema.yml'
+      - 'schema/**'
+  pull_request:
+    paths:
+      - '.github/workflows/schema.yml'
+      - 'schema/**'
 
 jobs:
   prepare:
@@ -62,4 +70,4 @@ jobs:
             urllib3==2.5.0
       - name: Validate one schema
         run: |
-          ./schema/validate ${{ matrix.schema }}
+          ./schema/validate --meta-dir schema/json ${{ matrix.schema }}

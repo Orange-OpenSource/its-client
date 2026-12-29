@@ -1,6 +1,14 @@
 name: Python packages
 
-on: [push, pull_request]
+on:
+  push:
+    paths:
+      - '.github/workflows/python.yml'
+      - 'python/**'
+  pull_request:
+    paths:
+      - '.github/workflows/python.yml'
+      - 'python/**'
 
 jobs:
   build:
