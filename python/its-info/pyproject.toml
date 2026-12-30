@@ -10,7 +10,7 @@ authors = [
 ]
 description = "ITS information message emitter"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.14"
 classifiers = [
     "Programming Language :: Python :: 3",
     "Operating System :: POSIX :: Linux",
@@ -18,10 +18,10 @@ classifiers = [
 ]
 license = "MIT"
 dependencies = [
+    "iot3 @ git+https://github.com/Orange-OpenSource/its-client@742bc2ed4cad90981abc2f50680fe51b5abfb40b#subdirectory=python/iot3",
     "linuxfd==1.5",
     "netifaces==0.11.0",
-    "paho-mqtt >=1.6.1, !=2.0.*",
-    "its-quadkeys @ git+https://github.com/Orange-OpenSource/its-client@91b6508d743fa6b771f5a5480591ce554d52084c#subdirectory=python/its-quadkeys"
+    "its-quadkeys @ git+https://github.com/Orange-OpenSource/its-client@0ac9311d9158abd79cc70b4e2fff7c5010af43f7#subdirectory=python/its-quadkeys"
 ]
 
 [project.urls]
