@@ -252,10 +252,6 @@ def leapseconds_from_listfile(file, now=None):
             ntp_time = line[2:].strip()
             data_sha1.update(ntp_time)
             utc = NTP_EPOCH + timedelta(seconds=int(ntp_time))
-            if line[:2] == b"#$" and utc.timestamp() > now:
-                raise ValueError(
-                    f"leap-seconds.list is in the futrue, starts on {utc.isoformat()}"
-                )
             if line[:2] == b"#@" and utc.timestamp() < now:
                 raise ValueError(
                     f"leap-seconds.list is out of date, expired on {utc.isoformat()}"
