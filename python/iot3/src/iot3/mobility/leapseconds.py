@@ -91,6 +91,14 @@ convert(const int_fast32_t val, char *const buf)
 dTAI_GPS = timedelta(seconds=19)  # constant offset
 NTP_EPOCH = datetime(1900, 1, 1)
 
+# Date after which leap seconds will never be added again.
+# Official date for a continuous UTC to be in force, is 2027-05-20, but no
+# leap second is scheduled between the resolution date and the date it comes
+# into force. Some not-yet-up-to-date systems may only have a list that is
+# valid up until 2026-12-28, so let's consider the date of the resolution as
+# the cutting point.
+CGPM_2026_resolution_5 = datetime(2026, 10, 15)
+
 LeapSecond = namedtuple("LeapSecond", "utc dTAI_UTC")  # tai = utc + dTAI_UTC
 sentinel = LeapSecond(utc=datetime.max, dTAI_UTC=timedelta(0))
 
@@ -252,7 +260,11 @@ def leapseconds_from_listfile(file, now=None):
             ntp_time = line[2:].strip()
             data_sha1.update(ntp_time)
             utc = NTP_EPOCH + timedelta(seconds=int(ntp_time))
-            if line[:2] == b"#@" and utc.timestamp() < now:
+            if (
+                line[:2] == b"#@"
+                and utc.timestamp() < now
+                and utc.timestamp() < CGPM_2026_resolution_5.timestamp()
+            ):
                 raise ValueError(
                     f"leap-seconds.list is out of date, expired on {utc.isoformat()}"
                 )
